@@ -6,8 +6,22 @@ create table if not exists users (
   role text not null default 'buyer' check (role in ('buyer','seller','admin')),
   verified boolean not null default false,
   location text,
+  email_verified boolean not null default false,
+  otp_hash text,
+  otp_expires timestamptz,
+  otp_tries int not null default 0,
+  otp_sent_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+-- For databases created before OTP existed: existing users are treated as
+-- already verified (column added with default true), new users start unverified.
+alter table users add column if not exists email_verified boolean not null default true;
+alter table users alter column email_verified set default false;
+alter table users add column if not exists otp_hash text;
+alter table users add column if not exists otp_expires timestamptz;
+alter table users add column if not exists otp_tries int not null default 0;
+alter table users add column if not exists otp_sent_at timestamptz;
 
 create table if not exists perfumes (
   id serial primary key,

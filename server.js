@@ -209,6 +209,40 @@ app.post('/api/listings', auth, wrap(async (req, res) => {
   res.json({ id: lid, perfume_id: pid });
 }));
 
+app.post('/api/listings/bulk', auth, wrap(async (req, res) => {
+  if (!limit('bulk' + req.u.id, 30, 3600000)) return bad(res, 'Too many uploads. Try again later.', 429);
+  const items = Array.isArray(req.body.items) ? req.body.items.slice(0, 50) : [];
+  if (!items.length) return bad(res, 'Nothing to upload.');
+  const loc = str(req.body.city, 60), results = [];
+  for (const it of items) {
+    try {
+      const nn = str(it.name, 80), nb = str(it.brand, 60);
+      const qs = (Array.isArray(it.q) ? it.q : []).slice(0, 12).map(x => [int(x[0], 1, 500), int(x[1], 1)]).filter(x => x[0] && x[1]);
+      if (!nn || !nb) { results.push({ error: 'Brand and name are required.' }); continue; }
+      if (!qs.length) { results.push({ error: 'No valid sizes and prices.' }); continue; }
+      const ex = await q('select id from perfumes where lower(name)=lower($1) and lower(brand)=lower($2)', [nn, nb]);
+      const pid = ex.rows[0] ? ex.rows[0].id : (await q('insert into perfumes(name,brand) values($1,$2) returning id', [nn, nb])).rows[0].id;
+      const price = Math.min(...qs.map(x => x[1])), details = { q: qs, loc, escrow: false };
+      const old = await q("select id from listings where seller_id=$1 and perfume_id=$2 and kind='decant' and sold=false order by id limit 1", [req.u.id, pid]);
+      if (old.rowCount) { await q('update listings set price=$1, details=$2 where id=$3', [price, details, old.rows[0].id]); results.push({ id: old.rows[0].id, status: 'updated' }); }
+      else { const r = await q("insert into listings(kind,perfume_id,seller_id,price,details) values('decant',$1,$2,$3,$4) returning id", [pid, req.u.id, price, details]); results.push({ id: r.rows[0].id, status: 'created' }); }
+    } catch (e) { console.error(e); results.push({ error: 'Could not save this row.' }); }
+  }
+  res.json({ results });
+}));
+
+app.post('/api/listings/:id/photos', auth, wrap(async (req, res) => {
+  const id = int(req.params.id, 1);
+  const l = (await q('select seller_id from listings where id=$1', [id])).rows[0];
+  if (!l || (l.seller_id !== req.u.id && req.u.role !== 'admin')) return bad(res, 'Not allowed.', 403);
+  const imgs = (Array.isArray(req.body.photos) ? req.body.photos : []).map(parseImg);
+  if (!imgs.length || imgs.some(x => !x)) return bad(res, 'Each photo must be a JPEG, PNG or WebP image of 1 MB or less.');
+  const have = (await q('select count(*)::int n from listing_images where listing_id=$1', [id])).rows[0].n;
+  if (have + imgs.length > 3) return bad(res, 'A listing can have at most 3 photos.');
+  for (const im of imgs) await q('insert into listing_images(listing_id,mime,data) values($1,$2,$3)', [id, im.mime, im.buf]);
+  res.json({ ok: true });
+}));
+
 app.post('/api/listings/:id/sold', auth, wrap(async (req, res) => {
   const r = await q('update listings set sold=true where id=$1 and (seller_id=$2 or $3)', [int(req.params.id, 1), req.u.id, req.u.role === 'admin']);
   r.rowCount ? res.json({ ok: true }) : bad(res, 'Not allowed.', 403);

@@ -1,1212 +1,158 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Sillage – India’s fragrance community</title>
-  <meta name="claude:search" content="Sillage is a demo perfume marketplace for Indian fragrance enthusiasts. Browse perfumes, compare decant prices per ml, find partial bottles, see new-bottle retailer comparisons and post In Search Of requests. Dark charcoal and gold editorial look. Resembles a Fragrantica plus Reddit r/IndianFragranceAddicts marketplace.">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg: #ffffff;
-      --sf: #ffffff;
-      --ln: #e5e5e5;
-      --tx: #111111;
-      --mut: #707070;
-      --gold: #111111;
-      --gold2: #111111;
-      color-scheme: light;
-      --ok: #2f6b3c;
-      --bad: #a3392b;
-      box-sizing: border-box;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-    html {
-      scroll-padding-top: env(safe-area-inset-top, 0px);
-    }
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--tx);
-      font: 15px/1.55 Inter, system-ui, sans-serif;
-      padding-bottom: 64px;
-    }
-    h1, h2, h3, .serif {
-      font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-      font-weight: 800;
-      text-transform: uppercase;
-      margin: 0;
-      letter-spacing: .01em;
-    }
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-    button, input, select, textarea {
-      font: inherit;
-      color: inherit;
-    }
-    :focus-visible {
-      outline: 2px solid var(--gold);
-      outline-offset: 2px;
-    }
-    .wrap {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 20px;
-    }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: color-mix(in srgb, var(--bg) 92%, transparent);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--ln);
-      padding-top: env(safe-area-inset-top, 0px);
-    }
-    .bar {
-      display: flex;
-      align-items: center;
-      gap: 18px;
-      height: 58px;
-    }
-    .logo {
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: 32px;
-      font-weight: 800;
-      letter-spacing: .06em;
-      text-transform: uppercase;
-      color: #111;
-      cursor: pointer;
-    }
-    nav.top {
-      display: flex;
-      gap: 16px;
-      flex: 1;
-      color: var(--mut);
-    }
-    nav.top a {
-      cursor: pointer;
-    }
-    nav.top a:hover, nav.top a.on {
-      color: var(--tx);
-    }
-    .btn {
-      background: none;
-      border: 1px solid var(--ln);
-      padding: 8px 14px;
-      border-radius: 3px;
-      cursor: pointer;
-      letter-spacing: .02em;
-      transition: border-color .2s, color .2s;
-    }
-    .btn:hover {
-      border-color: var(--gold);
-    }
-    .btn.g {
-      background: #111;
-      border-color: #111;
-      color: #fff;
-      font-weight: 600;
-    }
-    .btn.g:hover {
-      background: #333;
-      color: #fff;
-    }
-    .btn:not(.g):hover {
-      color: var(--gold2);
-    }
-    .btn.sm {
-      padding: 5px 10px;
-      font-size: 13px;
-    }
-    .hero {
-      padding: 96px 0 56px;
-      position: relative;
-    }
-    .hero h1 {
-      font-size: clamp(48px, 9vw, 112px);
-      line-height: .9;
-      max-width: 12ch;
-      font-weight: 800;
-      letter-spacing: 0;
-    }
-    .hero p {
-      color: var(--mut);
-      max-width: 46ch;
-      font-size: 17px;
-    }
-    .cta-pair {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-      max-width: 620px;
-      margin: 22px 0 14px;
-    }
-    @media (max-width: 560px) {
-      .cta-pair {
-        grid-template-columns: 1fr;
-      }
-    }
-    .cta-big {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 18px 22px;
-      border-radius: 4px;
-      border: 2px solid #111;
-      cursor: pointer;
-      text-align: left;
-      transition: transform .18s, background .2s;
-    }
-    .cta-big:hover {
-      transform: translateY(-2px);
-    }
-    .cta-big strong {
-      display: block;
-      font: 800 30px/1 'Barlow Condensed', sans-serif;
-      text-transform: uppercase;
-      letter-spacing: .04em;
-    }
-    .cta-big span {
-      display: block;
-      font-size: 13px;
-      opacity: .78;
-      margin-top: 4px;
-    }
-    .cta-big.purchase {
-      background: #111;
-      color: #fff;
-    }
-    .cta-big.purchase:hover {
-      background: #262626;
-    }
-    .cta-big.sell {
-      background: #fff;
-      color: #111;
-    }
-    .cta-big.sell:hover {
-      background: #f4f4f4;
-    }
-    .sbox {
-      position: relative;
-      max-width: 620px;
-      margin: 26px 0 16px;
-    }
-    .sbox input {
-      width: 100%;
-      padding: 18px 20px;
-      font-size: 16px;
-      background: var(--sf);
-      border: 1px solid var(--ln);
-      border-radius: 3px;
-    }
-    .sbox input:focus {
-      border-color: var(--gold);
-      outline: none;
-    }
-    .sug {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 100%;
-      background: var(--sf);
-      border: 1px solid var(--ln);
-      z-index: 10;
-      display: none;
-    }
-    .sug div {
-      padding: 10px 16px;
-      cursor: pointer;
-      display: flex;
-      justify-content: space-between;
-    }
-    .sug div:hover {
-      background: var(--ln);
-    }
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    section {
-      padding: 48px 0;
-    }
-    section > h2, .wrap > h2 {
-      font-size: 48px;
-      margin-bottom: 22px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--ln);
-      position: relative;
-    }
-    section > h2::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      bottom: -1px;
-      width: 56px;
-      height: 1px;
-      background: var(--gold);
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 18px;
-    }
-    .card {
-      background: var(--sf);
-      border: 0;
-      border-radius: 0;
-      overflow: hidden;
-      position: relative;
-      cursor: pointer;
-    }
-    .card:hover .img {
-      background: #ececec;
-    }
-    .card .img {
-      transition: background .25s;
-    }
-    .img {
-      aspect-ratio: 4/5;
-      background: #f6f6f6;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-    }
-    .img svg {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-    .cb {
-      padding: 12px 14px;
-    }
-    .cb h3 {
-      font-size: 22px;
-      margin: 2px 0 4px;
-    }
-    .cb small, .mut {
-      color: var(--mut);
-    }
-    .price {
-      color: var(--gold2);
-    }
-    .wl {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      background: var(--bg);
-      border: 1px solid var(--ln);
-      border-radius: 50%;
-      width: 32px;
-      height: 32px;
-      cursor: pointer;
-    }
-    .wl.on {
-      color: var(--gold2);
-      border-color: var(--gold);
-    }
-    .tabs {
-      display: flex;
-      gap: 4px;
-      border-bottom: 1px solid var(--ln);
-      overflow-x: auto;
-      margin: 24px 0 16px;
-    }
-    .tabs button {
-      background: none;
-      border: 0;
-      border-bottom: 2px solid transparent;
-      padding: 10px 16px;
-      color: var(--mut);
-      cursor: pointer;
-      white-space: nowrap;
-      font: 700 18px 'Barlow Condensed', sans-serif;
-      text-transform: uppercase;
-      letter-spacing: .05em;
-    }
-    .tabs button.on {
-      color: var(--tx);
-      border-color: var(--gold);
-      border-bottom-width: 3px;
-    }
-    .row {
-      display: flex;
-      gap: 14px;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      background: var(--sf);
-      border: 1px solid var(--ln);
-      border-left: 2px solid var(--ln);
-      padding: 14px 16px;
-      margin-bottom: 12px;
-      border-radius: 3px;
-    }
-    .row:hover {
-      border-left-color: var(--gold);
-    }
-    .row.sold {
-      opacity: .55;
-    }
-    .av {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      background: var(--ln);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--gold2);
-      margin-right: 10px;
-      vertical-align: middle;
-    }
-    .tag {
-      font-size: 12px;
-      border: 1px solid var(--gold);
-      color: var(--gold2);
-      padding: 1px 7px;
-      border-radius: 2px;
-      margin-left: 6px;
-    }
-    .tag.s {
-      border-color: var(--bad);
-      color: var(--bad);
-    }
-    .low {
-      color: var(--ok);
-      font-weight: 600;
-    }
-    .sizes {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .sz {
-      border: 1px solid var(--ln);
-      padding: 6px 10px;
-      border-radius: 3px;
-      font-size: 13px;
-    }
-    .sz.best {
-      border-color: var(--ok);
-    }
-    .pd {
-      display: grid;
-      grid-template-columns: minmax(0, 320px) 1fr;
-      gap: 32px;
-      padding-top: 28px;
-    }
-    @media (max-width: 760px) {
-      nav.top {
-        display: none;
-      }
-      .pd {
-        grid-template-columns: 1fr;
-      }
-      .hero {
-        padding-top: 40px;
-      }
-    }
-    .bot {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      display: none;
-      background: var(--sf);
-      border-top: 1px solid var(--ln);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-      z-index: 20;
-    }
-    .bot a {
-      flex: 1;
-      text-align: center;
-      padding: 12px 0;
-      color: var(--mut);
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .bot a.on {
-      color: var(--gold2);
-    }
-    @media (max-width: 760px) {
-      .bot {
-        display: flex;
-      }
-    }
-    .bar2 {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-    .bar2 select, .bar2 input {
-      background: var(--sf);
-      border: 1px solid var(--ln);
-      padding: 8px 10px;
-      border-radius: 3px;
-    }
-    form.f {
-      display: grid;
-      gap: 12px;
-      background: var(--sf);
-      border: 1px solid var(--ln);
-      padding: 20px;
-      border-radius: 3px;
-      max-width: 620px;
-    }
-    form.f label {
-      display: grid;
-      gap: 4px;
-      color: var(--mut);
-      font-size: 13px;
-    }
-    form.f input, form.f select, form.f textarea {
-      background: var(--bg);
-      border: 1px solid var(--ln);
-      padding: 10px;
-      border-radius: 3px;
-      color: var(--tx);
-    }
-    .ok {
-      color: var(--ok);
-      font-size: 13px;
-    }
-    .err {
-      color: var(--bad);
-      font-size: 13px;
-    }
-    .note {
-      border-left: 2px solid var(--gold);
-      padding: 8px 14px;
-      color: var(--mut);
-      font-size: 13px;
-      margin: 16px 0;
-    }
-    #toast {
-      position: fixed;
-      left: 50%;
-      bottom: 76px;
-      transform: translateX(-50%);
-      background: #111;
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 3px;
-      display: none;
-      z-index: 50;
-    }
-    footer {
-      border-top: 1px solid var(--ln);
-      padding: 28px 0;
-      color: var(--mut);
-      font-size: 13px;
-    }
-    .qa {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-top: 8px;
-    }
-    @media (max-width: 760px) {
-      .qa {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-    .qt {
-      position: relative;
-      min-height: 176px;
-      padding: 16px;
-      text-align: left;
-      border: 1px solid #111;
-      background: #fff;
-      color: #111;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      gap: 3px;
-      transition: transform .2s;
-      box-shadow: 0 3px 0 rgba(0, 0, 0, .18);
-    }
-    .qt svg {
-      position: absolute;
-      top: 14px;
-      right: 14px;
-      width: 34px;
-      height: 34px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2;
-    }
-    .qt b {
-      font: 800 28px/1 'Barlow Condensed', sans-serif;
-      text-transform: uppercase;
-    }
-    .qt small {
-      font-size: 12px;
-      opacity: .75;
-    }
-    .qt:hover {
-      transform: translateY(-3px);
-    }
-    .qt:active {
-      transform: translateY(1px);
-      box-shadow: none;
-    }
-    .t1 {
-      background: #111;
-      color: #fff;
-    }
-    .t2 {
-      background: #f1f1f1;
-      border-color: #f1f1f1;
-    }
-    .t4 {
-      background: #e4002b;
-      border-color: #e4002b;
-      color: #fff;
-    }
-    .go {
-      margin-top: 12px;
-      align-self: flex-start;
-      padding: 9px 16px;
-      border-radius: 999px;
-      font: 600 13px Inter, sans-serif;
-      background: #111;
-      color: #fff;
-      transition: padding .2s;
-    }
-    .qt:hover .go {
-      padding-right: 22px;
-    }
-    .t1 .go {
-      background: #fff;
-      color: #111;
-    }
-    .t4 .go {
-      background: #fff;
-      color: #e4002b;
-    }
-    .fb input {
-      width: 108px;
-    }
-    .fb input[type=search] {
-      width: 170px;
-    }
-    .how {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 20px;
-    }
-    .how p {
-      color: var(--mut);
-      margin: 6px 0 0;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      * {
-        transition: none !important;
-      }
-    }
-    dialog {
-      border: 1px solid var(--ln);
-      padding: 0;
-      max-width: 92vw;
-      width: 460px;
-      color: var(--tx);
-      background: #fff;
-    }
-    dialog::backdrop {
-      background: rgba(0, 0, 0, .5);
-    }
-    dialog form.f {
-      border: 0;
-      max-width: none;
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="wrap bar">
-      <span class="logo" onclick="go('home')">Sillage</span>
-      <nav class="top" id="nav"></nav>
-      <button class="btn sm" onclick="go('wish')" aria-label="Wishlist">Wishlist <span id="wc"></span></button>
-      <button class="btn sm g" id="login" onclick="toggleLogin()">Log in</button>
-    </div>
-  </header>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sillage – India’s fragrance community</title>
+<meta name="claude:search" content="Sillage is a demo perfume marketplace for Indian fragrance enthusiasts. Browse perfumes, compare decant prices per ml, find partial bottles, see new-bottle retailer comparisons and post In Search Of requests. Dark charcoal and gold editorial look. Resembles a Fragrantica plus Reddit r/IndianFragranceAddicts marketplace.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffffff;--sf:#ffffff;--ln:#e5e5e5;--tx:#111111;--mut:#707070;--gold:#111111;--gold2:#111111;color-scheme:light;--ok:#2f6b3c;--bad:#a3392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 Inter,system-ui,sans-serif;padding-bottom:64px}
+h1,h2,h3,.serif{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;text-transform:uppercase;margin:0;letter-spacing:.01em}
+a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln);padding-top:env(safe-area-inset-top,0px)}
+.bar{display:flex;align-items:center;gap:18px;height:58px}
+.logo{font-family:'Barlow Condensed',sans-serif;font-size:32px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#111;cursor:pointer}
+nav.top{display:flex;gap:16px;flex:1;color:var(--mut)}nav.top a{cursor:pointer}nav.top a:hover,nav.top a.on{color:var(--tx)}
+.btn{background:none;border:1px solid var(--ln);padding:8px 14px;border-radius:3px;cursor:pointer}
+.btn:hover{border-color:var(--gold)}.btn.g{background:#111;border-color:#111;color:#fff;font-weight:600}.btn.g:hover{background:#333;color:#fff}.btn{letter-spacing:.02em;transition:border-color .2s,color .2s}.btn:not(.g):hover{color:var(--gold2)}.btn.sm{padding:5px 10px;font-size:13px}
+.hero{padding:96px 0 56px;position:relative}.hero h1{font-size:clamp(48px,9vw,112px);line-height:.9;max-width:12ch;font-weight:800;letter-spacing:0}
+.hero p{color:var(--mut);max-width:46ch;font-size:17px}
+.sbox{position:relative;max-width:620px;margin:26px 0 16px}
+.sbox input{width:100%;padding:15px 18px;background:var(--sf);border:1px solid var(--ln);border-radius:3px}
+.sug{position:absolute;left:0;right:0;top:100%;background:var(--sf);border:1px solid var(--ln);z-index:10;display:none}
+.sug div{padding:10px 16px;cursor:pointer;display:flex;justify-content:space-between}.sug div:hover{background:var(--ln)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+section{padding:34px 0}section>h2,.wrap>h2{font-size:48px;margin-bottom:22px;padding-bottom:12px;border-bottom:1px solid var(--ln);position:relative}section>h2::after{content:'';position:absolute;left:0;bottom:-1px;width:56px;height:1px;background:var(--gold)}section{padding:48px 0}.cb h3{font-size:22px;margin:2px 0 4px}.row{border-left:2px solid var(--ln)}.row:hover{border-left-color:var(--gold)}.sbox input{padding:18px 20px;font-size:16px}.sbox input:focus{border-color:var(--gold);outline:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+.card{background:var(--sf);border:0;border-radius:0;overflow:hidden;position:relative;cursor:pointer}
+.card:hover .img{background:#ececec}.card .img{transition:background .25s}
+.img{aspect-ratio:4/5;background:#f6f6f6;display:flex;align-items:center;justify-content:center;padding:14px}
+.img svg{width:100%;height:100%;object-fit:contain}
+.cb{padding:12px 14px}.cb small,.mut{color:var(--mut)}.price{color:var(--gold2)}
+.wl{position:absolute;top:8px;right:8px;background:var(--bg);border:1px solid var(--ln);border-radius:50%;width:32px;height:32px;cursor:pointer}
+.wl.on{color:var(--gold2);border-color:var(--gold)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--ln);overflow-x:auto;margin:24px 0 16px}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 16px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.tabs button{font:700 18px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.05em}.tabs button.on{color:var(--tx);border-color:var(--gold);border-bottom-width:3px}
+.row{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--sf);border:1px solid var(--ln);padding:14px 16px;margin-bottom:12px;border-radius:3px}
+.row.sold{opacity:.55}
+.av{width:38px;height:38px;border-radius:50%;background:var(--ln);display:inline-flex;align-items:center;justify-content:center;color:var(--gold2);margin-right:10px;vertical-align:middle}
+.tag{font-size:12px;border:1px solid var(--gold);color:var(--gold2);padding:1px 7px;border-radius:2px;margin-left:6px}
+.tag.s{border-color:var(--bad);color:var(--bad)}.low{color:var(--ok);font-weight:600}
+.sizes{display:flex;gap:8px;flex-wrap:wrap}.sz{border:1px solid var(--ln);padding:6px 10px;border-radius:3px;font-size:13px}.sz.best{border-color:var(--ok)}
+.pd{display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:32px;padding-top:28px}
+@media(max-width:760px){nav.top{display:none}.pd{grid-template-columns:1fr}.hero{padding-top:40px}}
+.bot{position:fixed;bottom:0;left:0;right:0;display:none;background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom,0px);z-index:20}
+.bot a{flex:1;text-align:center;padding:12px 0;color:var(--mut);font-size:13px;cursor:pointer}.bot a.on{color:var(--gold2)}
+@media(max-width:760px){.bot{display:flex}}
+.bar2{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.bar2 select,.bar2 input{background:var(--sf);border:1px solid var(--ln);padding:8px 10px;border-radius:3px}
+form.f{display:grid;gap:12px;background:var(--sf);border:1px solid var(--ln);padding:20px;border-radius:3px;max-width:620px}
+form.f label{display:grid;gap:4px;color:var(--mut);font-size:13px}form.f input,form.f select,form.f textarea{background:var(--bg);border:1px solid var(--ln);padding:10px;border-radius:3px;color:var(--tx)}
+.err{color:var(--bad);font-size:13px}
+.note{border-left:2px solid var(--gold);padding:8px 14px;color:var(--mut);font-size:13px;margin:16px 0}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:3px;display:none;z-index:50}
+footer{border-top:1px solid var(--ln);padding:28px 0;color:var(--mut);font-size:13px}
+.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}@media(max-width:760px){.qa{grid-template-columns:repeat(2,1fr)}}.qt{position:relative;min-height:140px;padding:16px;text-align:left;border:1px solid #111;background:#fff;color:#111;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;transition:transform .2s}.qt svg{position:absolute;top:14px;right:14px;width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:2}.qt b{font:800 28px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}.qt small{font-size:12px;opacity:.75}.qt:hover{transform:translateY(-3px)}.t1{background:#111;color:#fff}.t2{background:#f1f1f1;border-color:#f1f1f1}.t4{background:#e4002b;border-color:#e4002b;color:#fff}.go{margin-top:12px;align-self:flex-start;padding:9px 16px;border-radius:999px;font:600 13px Inter,sans-serif;background:#111;color:#fff;transition:padding .2s}.qt:hover .go{padding-right:22px}.t1 .go{background:#fff;color:#111}.t4 .go{background:#fff;color:#e4002b}.qt{min-height:176px;box-shadow:0 3px 0 rgba(0,0,0,.18)}.qt:active{transform:translateY(1px);box-shadow:none}.qt svg{width:34px!important;height:34px!important}.fb input{width:108px}.fb input[type=search]{width:170px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}.how p{color:var(--mut);margin:6px 0 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+dialog{border:1px solid var(--ln);padding:0;max-width:92vw;width:460px;color:var(--tx);background:#fff}dialog::backdrop{background:rgba(0,0,0,.5)}dialog form.f{border:0;max-width:none}.sell{background:#e4002b!important;border-color:#e4002b!important;color:#fff!important}.sellbar{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;padding:16px 18px;border:1px solid #111}.bot a:nth-child(3){background:#e4002b;color:#fff!important;font-weight:700;margin:6px 4px;border-radius:999px;padding:8px 0}@media(max-width:760px){.hd{display:none}}</style></head><body>
+<header><div class="wrap bar"><span class="logo" onclick="go('home')">Sillage</span>
+<nav class="top" id="nav"></nav>
+<button class="btn sm g sell" onclick="sellDlg()"><span class="hd">+ </span>Sell<span class="hd"> a perfume</span></button><button class="btn sm" onclick="go('wish')" aria-label="Wishlist">Wishlist <span id="wc"></span></button>
+<button class="btn sm g" id="login" onclick="toggleLogin()">Log in</button></div></header>
+<main id="app" class="wrap"></main>
+<div class="bot" id="bot"></div><div id="toast" role="status"></div>
+<dialog id="ad"><form id="af" class="f" onsubmit="return false"><h3>Log in or sign up</h3><label>Name (sign up only)<input name="name" autocomplete="name"></label><label>Email<input name="email" type="email" autocomplete="email"></label><label>Password (min 8 characters)<input name="password" type="password" autocomplete="current-password"></label><div id="oa" style="display:none;gap:12px"><label>6-digit code from your email<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><div class="chips"><button type="button" class="btn g" onclick="doVerify()">Verify email</button><button type="button" class="btn" onclick="doResend()">Resend code</button></div></div><div class="err" id="ae"></div><div class="chips"><button type="button" class="btn g" onclick="doAuth('login')">Log in</button><button type="button" class="btn" onclick="doAuth('register')">Sign up</button><button type="button" class="btn" onclick="$('#ad').close()">Close</button></div></form></dialog>
+<dialog id="ld"><form id="lf" class="f" onsubmit="return false"><h3>List this perfume</h3><label>Perfume<select name="pid" onchange="$('#nw').style.display=this.value=='new'?'grid':'none'"></select></label><div id="nw" style="display:none;gap:12px"><label>Perfume name<input name="nname" maxlength="80"></label><label>Brand<input name="nbrand" maxlength="60"></label></div><label>Listing type<select name="kind"><option value="decant">Decant</option><option value="partial">Partial bottle</option><option value="resale">Sealed bottle (resale)</option></select></label><label>Decant sizes as ml:price, e.g. 5:450, 10:850<input name="sizes"></label><label>Bottle capacity in ml (partial, resale)<input name="cap" type="number" min="1"></label><label>Remaining ml (partial)<input name="rem" type="number" min="1"></label><label>Asking price in ₹ (partial, resale)<input name="price" type="number" min="1"></label><label>Condition<input name="cond" maxlength="40"></label><label>Batch code (optional)<input name="batch" maxlength="40"></label><label>City<input name="loc" maxlength="60"></label><label><span><input type="checkbox" name="box"> Box available</span></label><p class="mut" style="font-size:12px;margin:0">Photo upload is not built yet. Share photos with buyers directly.</p><div class="err" id="le"></div><div class="chips"><button type="button" class="btn g" onclick="doList()">Publish listing</button><button type="button" class="btn" onclick="$('#ld').close()">Cancel</button></div></form></dialog>
 
-  <main id="app" class="wrap"></main>
-  <div class="bot" id="bot"></div>
-  <div id="toast" role="status"></div>
-
-  <dialog id="ad">
-    <form id="af" class="f" onsubmit="return onAuthSubmit(event)">
-      <h3 id="authTitle">Log in or sign up</h3>
-
-      <div id="authStep1" style="display:grid;gap:12px">
-        <label>Name (sign up only)<input name="name" autocomplete="name"></label>
-        <label>Email<input name="email" type="email" autocomplete="email" required></label>
-        <label>Password (min 8 characters)<input name="password" type="password" autocomplete="current-password" required></label>
-        <div class="err" id="ae"></div>
-        <div class="chips">
-          <button type="button" class="btn g" onclick="doAuth('login')">Log in</button>
-          <button type="submit" class="btn" id="signupBtn">Sign up</button>
-          <button type="button" class="btn" onclick="$('#ad').close()">Close</button>
-        </div>
-      </div>
-
-      <div id="authStep2" style="display:none;gap:12px">
-        <p class="mut" id="otpMsg" style="margin:0"></p>
-        <label>Enter 6-digit OTP
-          <input name="otp" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" style="letter-spacing:.25em;text-align:center;font-weight:600">
-        </label>
-        <div class="ok" id="ao"></div>
-        <div class="err" id="ae2"></div>
-        <div class="chips">
-          <button type="button" class="btn g" id="verifyBtn" onclick="confirmSignupWithOtp()">Verify &amp; Confirm</button>
-          <button type="button" class="btn" id="resendBtn" onclick="resendOtp()">Resend OTP</button>
-          <button type="button" class="btn" onclick="resetAuthDialog()">Back</button>
-        </div>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="ld">
-    <form id="lf" class="f" onsubmit="return false">
-      <h3>List this perfume</h3>
-      <input type="hidden" name="pid">
-      <label>Listing type
-        <select name="kind">
-          <option value="decant">Decant</option>
-          <option value="partial">Partial bottle</option>
-          <option value="resale">Sealed bottle (resale)</option>
-        </select>
-      </label>
-      <label>Decant sizes as ml:price, e.g. 5:450, 10:850<input name="sizes"></label>
-      <label>Bottle capacity in ml (partial, resale)<input name="cap" type="number" min="1"></label>
-      <label>Remaining ml (partial)<input name="rem" type="number" min="1"></label>
-      <label>Asking price in ₹ (partial, resale)<input name="price" type="number" min="1"></label>
-      <label>Condition<input name="cond" maxlength="40"></label>
-      <label>Batch code (optional)<input name="batch" maxlength="40"></label>
-      <label>City<input name="loc" maxlength="60"></label>
-      <label><span><input type="checkbox" name="box"> Box available</span></label>
-      <p class="mut" style="font-size:12px;margin:0">Photo upload is not built yet. Share photos with buyers directly.</p>
-      <div class="err" id="le"></div>
-      <div class="chips">
-        <button type="button" class="btn g" onclick="doList()">Publish listing</button>
-        <button type="button" class="btn" onclick="$('#ld').close()">Cancel</button>
-      </div>
-    </form>
-  </dialog>
-
-  <footer>
-    <div class="wrap">Sillage does not hold payments or offer buyer protection. Verify every product and seller yourself; an invoice does not prove a perfume is authentic.</div>
-  </footer>
-
-  <script>
-    const $ = s => document.querySelector(s);
-    const bottle = (c = '#2b2620') => `<svg viewBox="0 0 100 125" role="img" aria-label="Perfume bottle"><ellipse cx="50" cy="118" rx="34" ry="4" fill="#000" opacity=".45"/><rect x="41" y="4" width="18" height="14" rx="1.5" fill="#b8955a"/><rect x="41" y="4" width="5" height="14" fill="#fff" opacity=".25"/><rect x="45" y="18" width="10" height="8" fill="#8a6f3f"/><rect x="20" y="26" width="60" height="90" rx="5" fill="${c}" stroke="#e0c58f" stroke-opacity=".5" stroke-width=".8"/><rect x="25" y="31" width="8" height="80" rx="3" fill="#fff" opacity=".12"/><rect x="32" y="52" width="36" height="34" fill="none" stroke="#e0c58f" stroke-opacity=".7" stroke-width=".6"/><line x1="38" y1="69" x2="62" y2="69" stroke="#e0c58f" stroke-opacity=".7" stroke-width=".6"/></svg>`;
-    const bottleOld = c => `<svg viewBox="0 0 100 125" role="img" aria-label="Bottle"><rect x="40" y="6" width="20" height="16" fill="#8a6a2b"/><rect x="44" y="22" width="12" height="8" fill="#555"/><rect x="22" y="30" width="56" height="86" rx="4" fill="${c}"/><rect x="30" y="52" width="40" height="30" fill="none" stroke="#c2a165" stroke-width="1"/></svg>`;
-
-    let P = [];
-    let SL = {};
-    // demo decants: seller, [ml, price]
-    let D0 = [];
-    let PA = [];
-    let RS = [];
-    const RET = ['Myntra', 'Amazon', 'Official brand store', 'Authorized retailer'];
-    let ISO = [];
-    let st = { user: null, tab: 0, sort: 'ppm', route: 'home', q: '', pf: {}, f: {} };
-    let wish = [];
-    try { wish = JSON.parse(localStorage.getItem('wish') || '[]'); } catch (e) {}
-    const saveW = () => {
-      try { localStorage.setItem('wish', JSON.stringify(wish)); } catch (e) {}
-      $('#wc').textContent = wish.length ? '(' + wish.length + ')' : '';
-    };
-    const inr = n => '₹' + n.toLocaleString('en-IN');
-    const toast = m => {
-      const t = $('#toast');
-      t.textContent = m;
-      t.style.display = 'block';
-      clearTimeout(t._h);
-      t._h = setTimeout(() => t.style.display = 'none', 2600);
-    };
-    const NAV = [
-      ['home', 'Home'],
-      ['buy', 'Purchase'],
-      ['sell', 'Sell'],
-      ['explore', 'Explore'],
-      ['dec', 'Decants'],
-      ['par', 'Partials'],
-      ['new', 'New'],
-      ['res', 'Reselling'],
-      ['iso', 'ISO'],
-      ['comm', 'Community']
-    ];
-
-    function go(r, x) { location.hash = x ? r + '/' + x : r; }
-
-    function resetAuthDialog() {
-      const f = $('#af');
-      $('#authTitle').textContent = 'Log in or sign up';
-      $('#authStep1').style.display = 'grid';
-      $('#authStep2').style.display = 'none';
-      $('#ae').textContent = '';
-      $('#ae2').textContent = '';
-      $('#ao').textContent = '';
-      f.otp.value = '';
-    }
-
-    function toggleLogin() {
-      if (st.user) {
-        logout();
-      } else {
-        resetAuthDialog();
-        $('#ad').showModal();
-      }
-    }
-
-    function need() {
-      if (!st.user) {
-        resetAuthDialog();
-        $('#ad').showModal();
-        return false;
-      }
-      return true;
-    }
-
-    function pcard(p) {
-      const lo0 = D0.filter(d => d.pid == p.id);
-      const lo = lo0.length ? Math.min(...lo0.map(d => Math.min(...d.q.map(([m, pr]) => pr / m)))) : 0;
-      return `<div class="card" onclick="go('p','${p.id}')"><button class="wl ${wish.includes(p.id) ? 'on' : ''}" aria-label="Wishlist" onclick="event.stopPropagation();tw('${p.id}')">${wish.includes(p.id) ? '♥' : '♡'}</button><div class="img">${bottle(p.col)}</div><div class="cb"><small>${p.b}</small><h3>${p.n}</h3><small>Decants · Partials · New · Resale</small><div class="price">${lo ? 'Decants from ' + inr(Math.round(lo)) + '/ml' : 'No verified price yet'}</div></div></div>`;
-    }
-
-    function tw(id) {
-      wish = wish.includes(id) ? wish.filter(x => x != id) : [...wish, id];
-      saveW();
-      toast(wish.includes(id) ? 'Saved to wishlist' : 'Removed from wishlist');
-      route();
-    }
-
-    function sugg(v) {
-      const b = $('#sug');
-      const m = v ? P.filter(p => (p.n + p.b + p.c).toLowerCase().includes(v.toLowerCase())) : [];
-      b.innerHTML = m.map(p => `<div onclick="go('p','${p.id}')"><span>${p.b} ${p.n}</span><span class="mut">${p.c}</span></div>`).join('') || (v ? '<div class="mut">No match. Post an ISO instead.</div>' : '');
-      b.style.display = v ? 'block' : 'none';
-    }
-
-    function searchBox() {
-      return `<div class="sbox"><input id="si" type="search" placeholder="Search perfumes, brands or fragrance names..." oninput="sugg(this.value)" onkeydown="if(event.key=='Enter'){go('explore');st.q=this.value;route()}" aria-label="Search"><div class="sug" id="sug"></div></div>`;
-    }
-
-    function home() {
-      return `
-        <div class="hero">
-          <h1>Your Fragrance. Your Community.</h1>
-          <p>Discover, compare, buy and trade fragrances with fellow perfume enthusiasts.</p>
-          ${searchBox()}
-          <div class="cta-pair">
-            <button class="cta-big purchase" onclick="go('buy')">
-              <div><strong>Purchase</strong><span>Decants, partials, new & resale</span></div>
-              <span style="font-size:24px;opacity:1">→</span>
-            </button>
-            <button class="cta-big sell" onclick="go('sell')">
-              <div><strong>Sell</strong><span>List a decant, partial or bottle</span></div>
-              <span style="font-size:24px;opacity:1">+</span>
-            </button>
-          </div>
-          <div class="qa">
-            <button class="qt t1" onclick="go('dec')"><svg viewBox="0 0 44 44"><rect x="16" y="8" width="12" height="28" rx="3"/><path d="M16 18h12M19 4h6"/></svg><b>Decants</b><small>Try before you buy the bottle</small><span class="go">Explore decants ›</span></button>
-            <button class="qt t2" onclick="go('par')"><svg viewBox="0 0 44 44"><rect x="10" y="14" width="24" height="24" rx="3"/><rect x="18" y="6" width="8" height="8"/><rect x="10" y="26" width="24" height="12" fill="currentColor" opacity=".35"/></svg><b>Partials</b><small>Used bottles, levels shown</small><span class="go">Find partials ›</span></button>
-            <button class="qt t3" onclick="go('new')"><svg viewBox="0 0 44 44"><path d="M8 36V24M18 36V14M28 36V20M38 36V8"/></svg><b>Compare prices</b><small>New bottles, store by store</small><span class="go">Compare prices ›</span></button>
-            <button class="qt t4" onclick="go('iso')"><svg viewBox="0 0 44 44"><circle cx="20" cy="20" r="10"/><path d="M28 28l10 10"/></svg><b>Post an ISO</b><small>Tell sellers what you want</small><span class="go">Post an ISO ›</span></button>
-          </div>
-        </div>
-        <section><h2>Trending perfumes</h2>${P.length ? `<div class="grid">${P.slice(0, 4).map(pcard).join('')}</div>` : '<p class="mut">No perfumes in the catalogue yet. They appear here once an administrator adds them.</p>'}</section>
-        <section><h2>Recently listed</h2><p class="mut">No listings yet. New decants, partials and bottles will show up here.</p></section>
-        <section><h2>Community sellers</h2><p class="mut">No sellers yet. Verified and popular sellers will be featured here.</p></section>
-        <section><h2>How it works</h2><div class="how"><div><h3>Buy</h3><p>Pick a perfume, choose decant, partial, new or resale, and message the seller.</p></div><div><h3>Sell</h3><p>List a decant, partial bottle or sealed bottle with real photographs.</p></div><div><h3>Compare</h3><p>See prices per ml and retailer prices side by side. Missing data stays blank.</p></div><div><h3>Post an ISO</h3><p>Tell the community what you want and your budget. Sellers reply with offers.</p></div></div></section>
-      `;
-    }
-
-    function buyPage() {
-      return `
-        <h2 style="margin-top:28px">Purchase</h2>
-        <p class="mut">Buy decants, partial bottles, retail comparisons, or sealed resales from the community.</p>
-        <div class="qa" style="margin:18px 0 28px">
-          <button class="qt t1" onclick="go('dec')"><b>Decants</b><small>Compare ₹/ml</small><span class="go">Shop decants ›</span></button>
-          <button class="qt t2" onclick="go('par')"><b>Partials</b><small>Liquid levels shown</small><span class="go">Shop partials ›</span></button>
-          <button class="qt t3" onclick="go('new')"><b>New Bottles</b><small>Retailer checks</small><span class="go">Compare new ›</span></button>
-          <button class="qt t4" onclick="go('res')"><b>Reselling</b><small>Member bottles</small><span class="go">Shop resale ›</span></button>
-        </div>
-        ${searchBox()}
-        <h3 style="margin:24px 0 12px">Available catalogue</h3>
-        ${P.length ? `<div class="grid">${P.map(pcard).join('')}</div>` : '<p class="mut">No perfumes in the catalogue yet. Check back or <a href="#iso" style="text-decoration:underline">post an ISO</a>.</p>'}
-      `;
-    }
-
-    function sellPage() {
-      return `
-        <h2 style="margin-top:28px">Sell a perfume</h2>
-        <p class="mut">Publish a decant, partial bottle, or sealed resale listing to Neon Tech via your Render API.</p>
-        ${P.length ? `
-          <form class="f" style="margin-top:18px" onsubmit="return doQuickSell(event)">
-            <label>Perfume
-              <select name="pid">${P.map(p => `<option value="${p.id}">${ea(p.b)} ${ea(p.n)}</option>`).join('')}</select>
-            </label>
-            <label>Listing type
-              <select name="kind">
-                <option value="decant">Decant</option>
-                <option value="partial">Partial bottle</option>
-                <option value="resale">Sealed bottle (resale)</option>
-              </select>
-            </label>
-            <label>Decant sizes as ml:price, e.g. 5:450, 10:850<input name="sizes"></label>
-            <label>Bottle capacity in ml (partial, resale)<input name="cap" type="number" min="1"></label>
-            <label>Remaining ml (partial)<input name="rem" type="number" min="1"></label>
-            <label>Asking price in ₹ (partial, resale)<input name="price" type="number" min="1"></label>
-            <label>Condition<input name="cond" maxlength="40" placeholder="e.g. 95% full, test sprayed"></label>
-            <label>Batch code (optional)<input name="batch" maxlength="40"></label>
-            <label>City<input name="loc" maxlength="60" placeholder="e.g. Jaipur"></label>
-            <label><span><input type="checkbox" name="box"> Box available</span></label>
-            <p class="mut" style="font-size:12px;margin:0">Photo upload is not built yet. Share photos with buyers directly.</p>
-            <div class="err" id="se"></div>
-            <button class="btn g" type="submit">Publish listing</button>
-          </form>
-        ` : `<p class="note">No perfumes are in the catalogue yet. Once an administrator adds perfumes, you can select one here and list it.</p>${adminBtn()}`}
-      `;
-    }
-
-    function explore() {
-      const q = st.q.toLowerCase(), f = st.pf;
-      let l = P.filter(p => (p.n + p.b).toLowerCase().includes(q) && (!f.b || p.b == f.b) && (!f.c || p.c == f.c) && (!st.f.notes || (p.t || '').toLowerCase().includes(st.f.notes.toLowerCase())));
-      return `<h2 style="margin-top:28px">Explore perfumes</h2>${adminBtn()}${searchBox()}${fbar(1)}<div class="bar2"><select onchange="st.pf.b=this.value;route()"><option value="">All brands</option>${[...new Set(P.map(p => p.b))].map(b => `<option ${f.b == b ? 'selected' : ''}>${b}</option>`).join('')}</select><select onchange="st.pf.c=this.value;route()"><option value="">All concentrations</option>${['EDP', 'EDT', 'Parfum', 'Extrait'].map(c => `<option ${f.c == c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>${l.length ? `<div class="grid">${l.map(pcard).join('')}</div>` : '<p class="mut">No perfumes match. Clear a filter or post an ISO.</p>'}`;
-    }
-
-    const ea = s => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    const tOk = t => { const h = { d: 864e5, w: 6048e5, m: 2592e6 }[st.f.time]; return !h || (t && Date.now() - t < h); };
-    const rg = (v, a, b) => (!a || v >= +a) && (!b || v <= +b);
-
-    function fbar(m) {
-      const f = st.f;
-      const n = `<input type="search" placeholder="Notes, e.g. oud" value="${ea(f.notes)}" onchange="st.f.notes=this.value.trim();route()" aria-label="Fragrance notes">`;
-      if (m) return `<div class="bar2 fb">${n}</div>`;
-      const o = (v, l) => `<option value="${v}" ${f.time == v ? 'selected' : ''}>${l}</option>`;
-      const i = (k, pl) => `<input type="number" min="0" placeholder="${pl}" value="${ea(f[k])}" onchange="st.f.${k}=this.value;route()" aria-label="${pl}">`;
-      return `<div class="bar2 fb"><select onchange="st.f.time=this.value;route()" aria-label="Listed">${o('', 'Any time')}${o('d', 'Last 24 hours')}${o('w', 'Last 7 days')}${o('m', 'Last 30 days')}</select>${i('qmin', 'Min ml')}${i('qmax', 'Max ml')}${i('pmin', 'Min ₹')}${i('pmax', 'Max ₹')}<button class="btn sm" onclick="st.f={};route()">Clear filters</button></div>`;
-    }
-
-    function decRows(p) {
-      const D = D0.filter(d => d.pid == p.id && tOk(d.t)).map(d => ({ ...d, q: d.q.filter(([m, pr]) => rg(m, st.f.qmin, st.f.qmax) && rg(pr, st.f.pmin, st.f.pmax)) })).filter(d => d.q.length);
-      if (!D.length) return '<p class="mut">No decant listings match. Adjust the filters or list one.</p>';
-      const best = {};
-      D.forEach(d => d.q.forEach(([m, pr]) => { if (!best[m] || pr < best[m]) best[m] = pr; }));
-      let l = D.map(d => ({ ...d, ppm: Math.min(...d.q.map(([m, pr]) => pr / m)), low: Math.min(...d.q.map(x => x[1])) }));
-      const k = { ppm: (a, b) => a.ppm - b.ppm, low: (a, b) => a.low - b.low, rate: (a, b) => SL[b.s].r - SL[a.s].r, pop: (a, b) => b.u - a.u }[st.sort] || (() => 0);
-      l.sort(k);
-      return `<div class="bar2"><select onchange="st.sort=this.value;route()" aria-label="Sort"><option value="ppm" ${st.sort == 'ppm' ? 'selected' : ''}>Lowest price per ml</option><option value="low" ${st.sort == 'low' ? 'selected' : ''}>Lowest price</option><option value="rate" ${st.sort == 'rate' ? 'selected' : ''}>Highest rated seller</option><option value="pop" ${st.sort == 'pop' ? 'selected' : ''}>Most popular</option></select></div>` +
-        l.map(d => {
-          const s = SL[d.s];
-          return `<div class="row"><div><span class="av">${s.n[0]}</span><b>${s.n}</b>${s.v ? '<span class="tag">Verified</span>' : ''}<br><small class="mut">${s.r ? s.r + '★' : 'No ratings yet'} · ${s.tx} transactions · ${s.ship}</small></div><div class="sizes">${d.q.map(([m, pr]) => `<span class="sz ${pr == best[m] ? 'best' : ''}">${m}ml ${inr(pr)}<br><small class="mut">${inr(Math.round(pr / m))}/ml</small>${pr == best[m] ? '<br><small class="low">Lowest</small>' : ''}</span>`).join('')}</div><button class="btn sm" onclick="msg('${s.n}')">Message</button></div>`;
-        }).join('') + '<p class="mut" style="font-size:13px">Custom quantities can be requested in a message. Each size is priced separately.</p>';
-    }
-
-    function msg(n) {
-      if (!need()) return;
-      const t = prompt('Message to ' + n + ' (demo, not sent anywhere):');
-      if (t && t.trim()) toast('In-app messaging is coming soon.');
-    }
-
-    function parRows(p) {
-      const L = PA.filter(a => a.pid == p.id && tOk(a.t) && rg(a.rem, st.f.qmin, st.f.qmax) && rg(a.price, st.f.pmin, st.f.pmax));
-      if (!L.length) return '<p class="mut">No partial bottles match. Adjust the filters or list one.</p>';
-      return L.map(a => {
-        const s = SL[a.s] || { n: 'Seller' };
-        return `<div class="row ${a.sold ? 'sold' : ''}"><div><b>${a.rem}ml of ${a.cap}ml</b> (${Math.round(a.rem / a.cap * 100)}% left) ${a.sold ? '<span class="tag s">SOLD</span>' : ''}<br><small class="mut">Condition: ${a.cond} · Box: ${a.box ? 'Yes' : 'No'} · Batch code: ${a.batch}<br>${s.n} · ${a.loc}</small></div><div class="price serif" style="font-size:24px">${inr(a.price)}</div><button class="btn sm" ${a.sold ? 'disabled' : ''} onclick="msg('${s.n}')">${a.sold ? 'Unavailable' : 'Message'}</button></div>`;
-      }).join('') + '<p class="note">Partial listings must include front, liquid level and batch-code photos. Photo upload comes with the backend.</p>';
-    }
-
-    function newRows(p) {
-      return `<p class="note">No retailer feeds are connected yet. Prices show as unavailable until an API, approved affiliate feed or verified submission is added.</p><h3>Official and retail stores</h3>` +
-        RET.map(r => `<div class="row"><b>${r}</b><span class="mut">Price unavailable</span><span class="mut">Last verified: never</span><button class="btn sm" disabled>No link yet</button></div>`).join('') +
-        `<h3 style="margin-top:20px">Community sellers</h3>` + (p.id == 'le-male-elixir' ? '<p class="mut">See the Community reselling tab for sealed bottles from members.</p>' : '<p class="mut">None listed.</p>');
-    }
-
-    function resRows(p) {
-      const L = RS.filter(a => a.pid == p.id && tOk(a.t) && rg(a.cap, st.f.qmin, st.f.qmax) && rg(a.price, st.f.pmin, st.f.pmax));
-      if (!L.length) return '<p class="mut">No resale listings match. Adjust the filters or list one.</p>';
-      return L.map(a => {
-        const s = SL[a.s];
-        return `<div class="row"><div><b>${a.cap}ml · ${a.cond}</b><br><small class="mut">Bought for ${inr(a.orig)} (seller stated, unverified) · ${s.n} · ${a.loc}</small></div><div class="price serif" style="font-size:24px">${inr(a.price)}</div><button class="btn sm" onclick="msg('${s.n}')">Contact and negotiate</button></div>`;
-      }).join('');
-    }
-
-    function pdp(id) {
-      const p = P.find(x => x.id == id);
-      if (!p) return '<p>Perfume not found.</p>';
-      const T = ['Decants', 'Partials', 'New', 'Community reselling'];
-      return `<div class="pd"><div class="card" style="cursor:default"><div class="img">${bottle(p.col)}</div></div><div><small class="mut">${p.b}</small><h1 style="font-size:clamp(36px,6vw,56px)">${p.n}</h1><p class="mut">${p.c} · Released ${p.yr} · Notes: ${p.t}<br>Sizes: ${p.sz.map(s => s + 'ml').join(', ')}</p><button class="btn" onclick="tw('${p.id}')">${wish.includes(p.id) ? '♥ In wishlist' : '♡ Add to wishlist'}</button> <button class="btn g" onclick="listDlg('${p.id}')">List this perfume</button></div></div><div class="tabs" role="tablist">${T.map((t, i) => `<button role="tab" class="${st.tab == i ? 'on' : ''}" onclick="st.tab=${i};route()">${t}</button>`).join('')}</div>${st.tab == 2 ? '' : fbar()}${[decRows, parRows, newRows, resRows][st.tab](p)}`;
-    }
-
-    function isoPage() {
-      const o = ISO;
-      return `<h2 style="margin-top:28px">In Search Of</h2><div class="bar2"><span class="mut">Requests from the community. Sellers can reply with an offer.</span></div>${o.length ? '' : '<p class="mut">No requests yet. Post the first one below.</p>'}` +
-        o.map(i => `<div class="row"><div><b>${i.n}</b> <span class="tag ${i.st != 'open' ? 's' : ''}">${i.st}</span><br><small class="mut">${i.type} · ${inr(i.min)}–${inr(i.max)} · ${i.qty} · ${i.by}</small>${i.offers.map(f => `<br><small class="price">Offer: ${f}</small>`).join('')}</div><div><button class="btn sm" ${i.st != 'open' ? 'disabled' : ''} onclick="offer(${i.id})">Make offer</button> ${st.user && i.uid == st.user.id ? `<button class="btn sm" onclick="setSt(${i.id},'fulfilled')">Fulfilled</button> <button class="btn sm" onclick="setSt(${i.id},'cancelled')">Cancel</button>` : ''}</div></div>`).join('') +
-        `<h3 style="margin:26px 0 10px">Post a request</h3><form class="f" onsubmit="return addIso(event)" novalidate><label>Perfume name<input name="n"></label><label>Purchase type<select name="t"><option>Any</option><option>Decant</option><option>Partial</option><option>New</option></select></label><label>Desired quantity<input name="q" placeholder="e.g. 70–100ml remaining"></label><label>Minimum budget (₹)<input name="min" type="number" min="0"></label><label>Maximum budget (₹)<input name="max" type="number" min="0"></label><label>Request expires on<input name="d" type="date"></label><div class="err" id="ie"></div><button class="btn g">Post request</button></form>`;
-    }
-
-    function addIso(e) {
-      e.preventDefault();
-      if (!need()) return false;
-      const f = new FormData(e.target), n = f.get('n').trim(), mn = +f.get('min'), mx = +f.get('max'), d = f.get('d');
-      let m = '';
-      if (n.length < 2) m = 'Enter the perfume name.';
-      else if (!mx || mx < mn) m = 'Maximum budget must be at least the minimum.';
-      else if (!d || new Date(d) < new Date()) m = 'Choose an expiry date in the future.';
-      $('#ie').textContent = m;
-      if (m) return false;
-      api('/api/iso', { n, type: f.get('t'), min: mn, max: mx, qty: f.get('q') || 'Any', expires: d }).then(() => load()).then(() => { toast('Request posted'); route(); }).catch(er => toast(er.message));
-      return false;
-    }
-
-    function offer(id) {
-      if (!need()) return;
-      const t = prompt('Describe your offer (size, price):');
-      if (t && t.trim()) api('/api/iso/' + id + '/offer', { text: t.trim() }).then(() => load()).then(() => { toast('Offer sent'); route(); }).catch(er => toast(er.message));
-    }
-
-    function setSt(id, s) {
-      api('/api/iso/' + id + '/status', { status: s }).then(() => load()).then(() => { toast('Marked ' + s); route(); }).catch(er => toast(er.message));
-    }
-
-    function wishPage() {
-      const l = P.filter(p => wish.includes(p.id));
-      return `<h2 style="margin-top:28px">Wishlist</h2>` + (l.length ? `<div class="grid">${l.map(pcard).join('')}</div>` : '<p class="mut">Nothing saved yet. Tap the heart on any perfume.</p>');
-    }
-
-    function soon(t) {
-      return `<h2 style="margin-top:28px">${t}</h2><p class="mut">This section is part of the full build and needs the backend (accounts, database, moderation). The perfume pages and ISO board above work in this prototype.</p>`;
-    }
-
-    function route() {
-      const [r, x] = location.hash.slice(1).split('/');
-      st.route = r || 'home';
-      let h;
-      if (r == 'p') h = pdp(x);
-      else if (r == 'buy') h = buyPage();
-      else if (r == 'sell') h = sellPage();
-      else if (r == 'explore') h = explore();
-      else if (r == 'iso') h = isoPage();
-      else if (r == 'wish') h = wishPage();
-      else if (['dec', 'par', 'new', 'res'].includes(r)) {
-        st.tab = { dec: 0, par: 1, new: 2, res: 3 }[r];
-        h = `<h2 style="margin-top:28px">Choose a perfume</h2>${P.length ? `<div class="grid">${P.map(pcard).join('')}</div>` : '<p class="mut">No perfumes in the catalogue yet.</p>'}`;
-      } else if (r == 'comm') h = soon('Community');
-      else h = home();
-      $('#app').innerHTML = h;
-      scrollTo(0, 0);
-      const act = ['dec', 'par', 'new', 'res'].includes(r) || r == 'p' ? 'buy' : (r || 'home');
-      $('#nav').innerHTML = NAV.map(([k, l]) => `<a class="${act == k ? 'on' : ''}" onclick="go('${k}')">${l}</a>`).join('');
-      $('#bot').innerHTML = [['home', 'Home'], ['buy', 'Buy'], ['sell', 'Sell'], ['iso', 'ISO'], ['wish', 'Saved']].map(([k, l]) => `<a class="${act == k ? 'on' : ''}" onclick="go('${k}')">${l}</a>`).join('');
-      saveW();
-    }
-
-    async function api(p, b) {
-      const o = { headers: { 'Content-Type': 'application/json' } };
-      let t = null;
-      try { t = localStorage.getItem('tk'); } catch (e) {}
-      if (t) o.headers.Authorization = 'Bearer ' + t;
-      if (b) { o.method = 'POST'; o.body = JSON.stringify(b); }
-      const r = await fetch(p, o), j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'Request failed');
-      return j;
-    }
-
-    async function load() {
-      const d = await api('/api/data');
-      P = d.P; SL = d.SL; D0 = d.D0; PA = d.PA; RS = d.RS; ISO = d.ISO;
-    }
-
-    function setU(u, t) {
-      st.user = u;
-      try { t ? localStorage.setItem('tk', t) : localStorage.removeItem('tk'); } catch (e) {}
-      $('#login').textContent = u ? 'Log out' : 'Log in';
-    }
-
-    function logout() { setU(null); toast('Logged out'); route(); }
-
-    async function boot() {
-      try { const m = await api('/api/me'); st.user = m.user; $('#login').textContent = 'Log out'; } catch (e) {}
-      try { await load(); } catch (e) { toast('Could not load data'); }
-      route();
-    }
-
-    function onAuthSubmit(e) {
-      e.preventDefault();
-      if ($('#authStep2').style.display === 'grid') {
-        confirmSignupWithOtp();
-      } else {
-        startSignupOtp();
-      }
-      return false;
-    }
-
-    async function startSignupOtp() {
-      const f = $('#af');
-      const name = f.name.value.trim();
-      const email = f.email.value.trim();
-      const password = f.password.value;
-      $('#ae').textContent = '';
-
-      if (!name) { $('#ae').textContent = 'Enter your name to sign up.'; return; }
-      if (!email) { $('#ae').textContent = 'Enter your email.'; return; }
-      if (password.length < 8) { $('#ae').textContent = 'Password must be at least 8 characters.'; return; }
-
-      $('#signupBtn').disabled = true;
-      try {
-        await api('/api/auth/send-otp', { email });
-        $('#authTitle').textContent = 'Verify your email';
-        $('#authStep1').style.display = 'none';
-        $('#authStep2').style.display = 'grid';
-        $('#otpMsg').textContent = `An OTP has been sent to ${email}. Please enter the OTP below to confirm your account.`;
-        $('#ao').textContent = '';
-        $('#ae2').textContent = '';
-        f.otp.focus();
-      } catch (e) {
-        $('#ae').textContent = e.message;
-      } finally {
-        $('#signupBtn').disabled = false;
-      }
-    }
-
-    async function resendOtp() {
-      const email = $('#af').email.value.trim();
-      $('#ae2').textContent = '';
-      $('#ao').textContent = '';
-      $('#resendBtn').disabled = true;
-      try {
-        await api('/api/auth/send-otp', { email });
-        $('#ao').textContent = 'A new OTP has been sent to ' + email;
-      } catch (e) {
-        $('#ae2').textContent = e.message;
-      } finally {
-        $('#resendBtn').disabled = false;
-      }
-    }
-
-    async function confirmSignupWithOtp() {
-      const f = $('#af');
-      const name = f.name.value.trim();
-      const email = f.email.value.trim();
-      const password = f.password.value;
-      const otp = f.otp.value.trim();
-      $('#ae2').textContent = '';
-      $('#ao').textContent = '';
-
-      if (!otp) { $('#ae2').textContent = 'Please enter the OTP sent to your email.'; return; }
-
-      $('#verifyBtn').disabled = true;
-      try {
-        await api('/api/auth/verify-otp', { email, otp });
-        const r = await api('/api/register', { name, email, password, otp });
-        setU(r.user, r.token);
-        $('#ad').close();
-        resetAuthDialog();
-        await load();
-        toast('Account confirmed! Welcome, ' + r.user.name);
-        route();
-      } catch (e) {
-        $('#ae2').textContent = e.message;
-      } finally {
-        $('#verifyBtn').disabled = false;
-      }
-    }
-
-    async function doAuth(mode) {
-      const f = $('#af');
-      $('#ae').textContent = '';
-      if (mode === 'register') {
-        startSignupOtp();
-        return;
-      }
-      try {
-        const r = await api('/api/' + mode, {
-          email: f.email.value.trim(),
-          password: f.password.value
-        });
-        setU(r.user, r.token);
-        $('#ad').close();
-        resetAuthDialog();
-        await load();
-        toast('Welcome, ' + r.user.name);
-        route();
-      } catch (e) {
-        $('#ae').textContent = e.message;
-      }
-    }
-
-    function adminBtn() {
-      return st.user && st.user.role == 'admin' ? '<button class="btn sm g" onclick="addPerfume()">Add perfume</button>' : '';
-    }
-
-    async function addPerfume() {
-      const name = prompt('Perfume name'), brand = name && prompt('Brand');
-      if (!name || !brand) return;
-      const c = prompt('Concentration (EDP, EDT, Parfum, Extrait)') || '', notes = prompt('Notes, comma separated') || '', sz = prompt('Bottle sizes in ml, comma separated') || '';
-      try {
-        await api('/api/perfumes', { name, brand, concentration: c, notes, sizes: sz.split(',').map(Number).filter(Boolean) });
-        await load();
-        toast('Perfume added');
-        route();
-      } catch (e) { toast(e.message); }
-    }
-
-    function listDlg(id) {
-      if (!need()) return;
-      $('#lf').pid.value = id;
-      $('#le').textContent = '';
-      $('#ld').showModal();
-    }
-
-    async function doList() {
-      const f = $('#lf'), k = f.kind.value;
-      let d = {};
-      if (k == 'decant') d.q = f.sizes.value.split(',').map(x => x.split(':').map(n => +n.trim())).filter(x => x.length == 2);
-      else d = { cap: +f.cap.value, rem: +f.rem.value, cond: f.cond.value, batch: f.batch.value, loc: f.loc.value, box: f.box.checked, orig: null };
-      try {
-        await api('/api/listings', { kind: k, perfume_id: +f.pid.value, price: +f.price.value, details: d });
-        $('#ld').close();
-        await load();
-        toast('Listing published');
-        route();
-      } catch (e) { $('#le').textContent = e.message; }
-    }
-
-    async function doQuickSell(e) {
-      e.preventDefault();
-      if (!need()) return false;
-      const f = e.target, k = f.kind.value;
-      $('#se').textContent = '';
-      let d = {};
-      if (k == 'decant') d.q = f.sizes.value.split(',').map(x => x.split(':').map(n => +n.trim())).filter(x => x.length == 2);
-      else d = { cap: +f.cap.value, rem: +f.rem.value, cond: f.cond.value, batch: f.batch.value, loc: f.loc.value, box: f.box.checked, orig: null };
-      try {
-        await api('/api/listings', { kind: k, perfume_id: +f.pid.value, price: +f.price.value, details: d });
-        toast('Listing published');
-        go('buy');
-      } catch (err) { $('#se').textContent = err.message; }
-      return false;
-    }
-
-    addEventListener('hashchange', route);
-    boot();
-  </script>
-</body>
-</html>
+<footer><div class="wrap">Sillage does not hold payments or offer buyer protection. Verify every product and seller yourself; an invoice does not prove a perfume is authentic.</div></footer>
+<script>
+const $=s=>document.querySelector(s);
+const bottle=(c='#2b2620')=>`<svg viewBox="0 0 100 125" role="img" aria-label="Perfume bottle"><ellipse cx="50" cy="118" rx="34" ry="4" fill="#000" opacity=".45"/><rect x="41" y="4" width="18" height="14" rx="1.5" fill="#b8955a"/><rect x="41" y="4" width="5" height="14" fill="#fff" opacity=".25"/><rect x="45" y="18" width="10" height="8" fill="#8a6f3f"/><rect x="20" y="26" width="60" height="90" rx="5" fill="${c}" stroke="#e0c58f" stroke-opacity=".5" stroke-width=".8"/><rect x="25" y="31" width="8" height="80" rx="3" fill="#fff" opacity=".12"/><rect x="32" y="52" width="36" height="34" fill="none" stroke="#e0c58f" stroke-opacity=".7" stroke-width=".6"/><line x1="38" y1="69" x2="62" y2="69" stroke="#e0c58f" stroke-opacity=".7" stroke-width=".6"/></svg>`;const bottleOld=(c)=>`<svg viewBox="0 0 100 125" role="img" aria-label="Bottle"><rect x="40" y="6" width="20" height="16" fill="#8a6a2b"/><rect x="44" y="22" width="12" height="8" fill="#555"/><rect x="22" y="30" width="56" height="86" rx="4" fill="${c}"/><rect x="30" y="52" width="40" height="30" fill="none" stroke="#c2a165" stroke-width="1"/></svg>`;
+let P=[];
+let SL={};
+// demo decants: seller, [ml, price]
+let D0=[];
+let PA=[];
+let RS=[];
+const RET=['Myntra','Amazon','Official brand store','Authorized retailer'];
+let ISO=[];
+let st={user:null,tab:0,sort:'ppm',route:'home',q:'',pf:{},f:{}};
+let wish=[];try{wish=JSON.parse(localStorage.getItem('wish')||'[]')}catch(e){}
+const saveW=()=>{try{localStorage.setItem('wish',JSON.stringify(wish))}catch(e){}$('#wc').textContent=wish.length?'('+wish.length+')':''};
+const inr=n=>'₹'+n.toLocaleString('en-IN');
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)};
+const NAV=[['home','Home'],['explore','Explore'],['dec','Decants'],['par','Partials'],['new','New'],['res','Reselling'],['iso','ISO'],['comm','Community']];
+function go(r,x){location.hash=x?r+'/'+x:r}
+function toggleLogin(){st.user?logout():$('#ad').showModal()}
+function need(){if(!st.user){$('#ad').showModal();return false}return true}
+function pcard(p){const lo0=D0.filter(d=>d.pid==p.id),lo=lo0.length?Math.min(...lo0.map(d=>Math.min(...d.q.map(([m,pr])=>pr/m)))):0;return `<div class="card" onclick="go('p','${p.id}')"><button class="wl ${wish.includes(p.id)?'on':''}" aria-label="Wishlist" onclick="event.stopPropagation();tw('${p.id}')">${wish.includes(p.id)?'♥':'♡'}</button><div class="img">${bottle(p.col)}</div><div class="cb"><small>${p.b}</small><h3>${p.n}</h3><small>Decants · Partials · New · Resale</small><div class="price">${lo?'Decants from '+inr(Math.round(lo))+'/ml':'No verified price yet'}</div></div></div>`}
+function tw(id){wish=wish.includes(id)?wish.filter(x=>x!=id):[...wish,id];saveW();toast(wish.includes(id)?'Saved to wishlist':'Removed from wishlist');route()}
+function sugg(v){const b=$('#sug');const m=v?P.filter(p=>(p.n+p.b+p.c).toLowerCase().includes(v.toLowerCase())):[];
+b.innerHTML=m.map(p=>`<div onclick="go('p','${p.id}')"><span>${p.b} ${p.n}</span><span class="mut">${p.c}</span></div>`).join('')||(v?'<div class="mut">No match. Post an ISO instead.</div>':'');b.style.display=v?'block':'none'}
+function searchBox(){return `<div class="sbox"><input id="si" type="search" placeholder="Search perfumes, brands or fragrance names..." oninput="sugg(this.value)" onkeydown="if(event.key=='Enter'){go('explore');st.q=this.value;route()}" aria-label="Search"><div class="sug" id="sug"></div></div>`}
+function home(){return `<div class="hero"><h1>Your Fragrance. Your Community.</h1><p>Discover, compare, buy and trade fragrances with fellow perfume enthusiasts.</p>${searchBox()}
+<div class="qa"><button class="qt t1" onclick="go('dec')"><svg viewBox="0 0 44 44"><rect x="16" y="8" width="12" height="28" rx="3"/><path d="M16 18h12M19 4h6"/></svg><b>Decants</b><small>Try before you buy the bottle</small><span class="go">Explore decants ›</span></button><button class="qt t2" onclick="go('par')"><svg viewBox="0 0 44 44"><rect x="10" y="14" width="24" height="24" rx="3"/><rect x="18" y="6" width="8" height="8"/><rect x="10" y="26" width="24" height="12" fill="currentColor" opacity=".35"/></svg><b>Partials</b><small>Used bottles, levels shown</small><span class="go">Find partials ›</span></button><button class="qt t3" onclick="go('new')"><svg viewBox="0 0 44 44"><path d="M8 36V24M18 36V14M28 36V20M38 36V8"/></svg><b>Compare prices</b><small>New bottles, store by store</small><span class="go">Compare prices ›</span></button><button class="qt t4" onclick="go('iso')"><svg viewBox="0 0 44 44"><circle cx="20" cy="20" r="10"/><path d="M28 28l10 10"/></svg><b>Post an ISO</b><small>Tell sellers what you want</small><span class="go">Post an ISO ›</span></button></div><div class="sellbar"><div><b>Got a bottle or decants to sell?</b><br><span class="mut">List a decant, partial or sealed bottle in a minute.</span></div><button class="btn g sell" onclick="sellDlg()">Start selling</button></div></div>
+<section><h2>Trending perfumes</h2>${P.length?`<div class="grid">${P.slice(0,4).map(pcard).join('')}</div>`:'<p class="mut">No perfumes in the catalogue yet. They appear here once an administrator adds them.</p>'}</section>
+<section><h2>Recently listed</h2><p class="mut">No listings yet. New decants, partials and bottles will show up here.</p></section>
+<section><h2>Community sellers</h2><p class="mut">No sellers yet. Verified and popular sellers will be featured here.</p></section>
+<section><h2>How it works</h2><div class="how"><div><h3>Buy</h3><p>Pick a perfume, choose decant, partial, new or resale, and message the seller.</p></div><div><h3>Sell</h3><p>List a decant, partial bottle or sealed bottle with real photographs.</p></div><div><h3>Compare</h3><p>See prices per ml and retailer prices side by side. Missing data stays blank.</p></div><div><h3>Post an ISO</h3><p>Tell the community what you want and your budget. Sellers reply with offers.</p></div></div></section>`}
+function explore(){const q=st.q.toLowerCase(),f=st.pf;let l=P.filter(p=>(p.n+p.b).toLowerCase().includes(q)&&(!f.b||p.b==f.b)&&(!f.c||p.c==f.c)&&(!st.f.notes||(p.t||'').toLowerCase().includes(st.f.notes.toLowerCase())));
+return `<h2 style="margin-top:28px">Explore perfumes</h2>${adminBtn()}${searchBox()}${fbar(1)}<div class="bar2"><select onchange="st.pf.b=this.value;route()"><option value="">All brands</option>${[...new Set(P.map(p=>p.b))].map(b=>`<option ${f.b==b?'selected':''}>${b}</option>`).join('')}</select><select onchange="st.pf.c=this.value;route()"><option value="">All concentrations</option>${['EDP','EDT','Parfum','Extrait'].map(c=>`<option ${f.c==c?'selected':''}>${c}</option>`).join('')}</select></div>${l.length?`<div class="grid">${l.map(pcard).join('')}</div>`:'<p class="mut">No perfumes match. Clear a filter or post an ISO.</p>'}`}
+const ea=s=>String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const tOk=t=>{const h={d:864e5,w:6048e5,m:2592e6}[st.f.time];return !h||(t&&Date.now()-t<h)};
+const rg=(v,a,b)=>(!a||v>=+a)&&(!b||v<=+b);
+function fbar(m){const f=st.f,n=`<input type="search" placeholder="Notes, e.g. oud" value="${ea(f.notes)}" onchange="st.f.notes=this.value.trim();route()" aria-label="Fragrance notes">`;if(m)return `<div class="bar2 fb">${n}</div>`;
+const o=(v,l)=>`<option value="${v}" ${f.time==v?'selected':''}>${l}</option>`,i=(k,pl)=>`<input type="number" min="0" placeholder="${pl}" value="${ea(f[k])}" onchange="st.f.${k}=this.value;route()" aria-label="${pl}">`;
+return `<div class="bar2 fb"><select onchange="st.f.time=this.value;route()" aria-label="Listed">${o('','Any time')}${o('d','Last 24 hours')}${o('w','Last 7 days')}${o('m','Last 30 days')}</select>${i('qmin','Min ml')}${i('qmax','Max ml')}${i('pmin','Min ₹')}${i('pmax','Max ₹')}<button class="btn sm" onclick="st.f={};route()">Clear filters</button></div>`}
+function decRows(p){const D=D0.filter(d=>d.pid==p.id&&tOk(d.t)).map(d=>({...d,q:d.q.filter(([m,pr])=>rg(m,st.f.qmin,st.f.qmax)&&rg(pr,st.f.pmin,st.f.pmax))})).filter(d=>d.q.length);if(!D.length)return '<p class="mut">No decant listings match. Adjust the filters or list one.</p>';
+const best={};D.forEach(d=>d.q.forEach(([m,pr])=>{if(!best[m]||pr<best[m])best[m]=pr}));
+let l=D.map(d=>({...d,ppm:Math.min(...d.q.map(([m,pr])=>pr/m)),low:Math.min(...d.q.map(x=>x[1]))}));
+const k={ppm:(a,b)=>a.ppm-b.ppm,low:(a,b)=>a.low-b.low,rate:(a,b)=>SL[b.s].r-SL[a.s].r,pop:(a,b)=>b.u-a.u}[st.sort]||((a,b)=>0);l.sort(k);
+return `<div class="bar2"><select onchange="st.sort=this.value;route()" aria-label="Sort"><option value="ppm" ${st.sort=='ppm'?'selected':''}>Lowest price per ml</option><option value="low" ${st.sort=='low'?'selected':''}>Lowest price</option><option value="rate" ${st.sort=='rate'?'selected':''}>Highest rated seller</option><option value="pop" ${st.sort=='pop'?'selected':''}>Most popular</option></select></div>`+
+l.map(d=>{const s=SL[d.s];return `<div class="row"><div><span class="av">${s.n[0]}</span><b>${s.n}</b>${s.v?'<span class="tag">Verified</span>':''}<br><small class="mut">${s.r?s.r+'★':'No ratings yet'} · ${s.tx} transactions · ${s.ship}</small></div><div class="sizes">${d.q.map(([m,pr])=>`<span class="sz ${pr==best[m]?'best':''}">${m}ml ${inr(pr)}<br><small class="mut">${inr(Math.round(pr/m))}/ml</small>${pr==best[m]?'<br><small class="low">Lowest</small>':''}</span>`).join('')}</div><button class="btn sm" onclick="msg('${s.n}')">Message</button></div>`}).join('')+'<p class="mut" style="font-size:13px">Custom quantities can be requested in a message. Each size is priced separately.</p>'}
+function msg(n){if(!need())return;const t=prompt('Message to '+n+' (demo, not sent anywhere):');if(t&&t.trim())toast('In-app messaging is coming soon.');}
+function parRows(p){const L=PA.filter(a=>a.pid==p.id&&tOk(a.t)&&rg(a.rem,st.f.qmin,st.f.qmax)&&rg(a.price,st.f.pmin,st.f.pmax));if(!L.length)return '<p class="mut">No partial bottles match. Adjust the filters or list one.</p>';
+return L.map(a=>{const s=SL[a.s]||{n:'Seller'};return `<div class="row ${a.sold?'sold':''}"><div><b>${a.rem}ml of ${a.cap}ml</b> (${Math.round(a.rem/a.cap*100)}% left) ${a.sold?'<span class="tag s">SOLD</span>':''}<br><small class="mut">Condition: ${a.cond} · Box: ${a.box?'Yes':'No'} · Batch code: ${a.batch}<br>${s.n} · ${a.loc}</small></div><div class="price serif" style="font-size:24px">${inr(a.price)}</div><button class="btn sm" ${a.sold?'disabled':''} onclick="msg('${s.n}')">${a.sold?'Unavailable':'Message'}</button></div>`}).join('')+'<p class="note">Partial listings must include front, liquid level and batch-code photos. Photo upload comes with the backend.</p>'}
+function newRows(p){return `<p class="note">No retailer feeds are connected yet. Prices show as unavailable until an API, approved affiliate feed or verified submission is added.</p><h3>Official and retail stores</h3>`+RET.map(r=>`<div class="row"><b>${r}</b><span class="mut">Price unavailable</span><span class="mut">Last verified: never</span><button class="btn sm" disabled>No link yet</button></div>`).join('')+`<h3 style="margin-top:20px">Community sellers</h3>`+(p.id=='le-male-elixir'?'<p class="mut">See the Community reselling tab for sealed bottles from members.</p>':'<p class="mut">None listed.</p>')}
+function resRows(p){const L=RS.filter(a=>a.pid==p.id&&tOk(a.t)&&rg(a.cap,st.f.qmin,st.f.qmax)&&rg(a.price,st.f.pmin,st.f.pmax));if(!L.length)return '<p class="mut">No resale listings match. Adjust the filters or list one.</p>';return L.map(a=>{const s=SL[a.s];return `<div class="row"><div><b>${a.cap}ml · ${a.cond}</b><br><small class="mut">Bought for ${inr(a.orig)} (seller stated, unverified) · ${s.n} · ${a.loc}</small></div><div class="price serif" style="font-size:24px">${inr(a.price)}</div><button class="btn sm" onclick="msg('${s.n}')">Contact and negotiate</button></div>`}).join('')}
+function pdp(id){const p=P.find(x=>x.id==id);if(!p)return '<p>Perfume not found.</p>';const T=['Decants','Partials','New','Community reselling'];
+return `<div class="pd"><div class="card" style="cursor:default"><div class="img">${bottle(p.col)}</div></div><div><small class="mut">${p.b}</small><h1 style="font-size:clamp(36px,6vw,56px)">${p.n}</h1><p class="mut">${p.c} · Released ${p.yr} · Notes: ${p.t}<br>Sizes: ${p.sz.map(s=>s+'ml').join(', ')}</p><button class="btn" onclick="tw('${p.id}')">${wish.includes(p.id)?'♥ In wishlist':'♡ Add to wishlist'}</button> <button class="btn g" onclick="listDlg('${p.id}')">List this perfume</button></div></div>
+<div class="tabs" role="tablist">${T.map((t,i)=>`<button role="tab" class="${st.tab==i?'on':''}" onclick="st.tab=${i};route()">${t}</button>`).join('')}</div>${st.tab==2?'':fbar()}${[decRows,parRows,newRows,resRows][st.tab](p)}`}
+function isoPage(){const o=ISO;return `<h2 style="margin-top:28px">In Search Of</h2><div class="bar2"><span class="mut">Requests from the community. Sellers can reply with an offer.</span></div>${o.length?'':'<p class="mut">No requests yet. Post the first one below.</p>'}
+${o.map(i=>`<div class="row"><div><b>${i.n}</b> <span class="tag ${i.st!='open'?'s':''}">${i.st}</span><br><small class="mut">${i.type} · ${inr(i.min)}–${inr(i.max)} · ${i.qty} · ${i.by}</small>${i.offers.map(f=>`<br><small class="price">Offer: ${f}</small>`).join('')}</div><div><button class="btn sm" ${i.st!='open'?'disabled':''} onclick="offer(${i.id})">Make offer</button> ${st.user&&i.uid==st.user.id?`<button class="btn sm" onclick="setSt(${i.id},'fulfilled')">Fulfilled</button> <button class="btn sm" onclick="setSt(${i.id},'cancelled')">Cancel</button>`:''}</div></div>`).join('')}
+<h3 style="margin:26px 0 10px">Post a request</h3><form class="f" onsubmit="return addIso(event)" novalidate><label>Perfume name<input name="n"></label><label>Purchase type<select name="t"><option>Any</option><option>Decant</option><option>Partial</option><option>New</option></select></label><label>Desired quantity<input name="q" placeholder="e.g. 70–100ml remaining"></label><label>Minimum budget (₹)<input name="min" type="number" min="0"></label><label>Maximum budget (₹)<input name="max" type="number" min="0"></label><label>Request expires on<input name="d" type="date"></label><div class="err" id="ie"></div><button class="btn g">Post request</button></form>`}
+function addIso(e){e.preventDefault();if(!need())return false;const f=new FormData(e.target),n=f.get('n').trim(),mn=+f.get('min'),mx=+f.get('max'),d=f.get('d');let m='';
+if(n.length<2)m='Enter the perfume name.';else if(!mx||mx<mn)m='Maximum budget must be at least the minimum.';else if(!d||new Date(d)<new Date())m='Choose an expiry date in the future.';
+$('#ie').textContent=m;if(m)return false;api('/api/iso',{n,type:f.get('t'),min:mn,max:mx,qty:f.get('q')||'Any',expires:d}).then(()=>load()).then(()=>{toast('Request posted');route()}).catch(er=>toast(er.message));return false}
+function offer(id){if(!need())return;const t=prompt('Describe your offer (size, price):');if(t&&t.trim())api('/api/iso/'+id+'/offer',{text:t.trim()}).then(()=>load()).then(()=>{toast('Offer sent');route()}).catch(er=>toast(er.message))}
+function setSt(id,s){api('/api/iso/'+id+'/status',{status:s}).then(()=>load()).then(()=>{toast('Marked '+s);route()}).catch(er=>toast(er.message))}
+function wishPage(){const l=P.filter(p=>wish.includes(p.id));return `<h2 style="margin-top:28px">Wishlist</h2>`+(l.length?`<div class="grid">${l.map(pcard).join('')}</div>`:'<p class="mut">Nothing saved yet. Tap the heart on any perfume.</p>')}
+function soon(t){return `<h2 style="margin-top:28px">${t}</h2><p class="mut">This section is part of the full build and needs the backend (accounts, database, moderation). The perfume pages and ISO board above work in this prototype.</p>`}
+function route(){const [r,x]=location.hash.slice(1).split('/');if(r=='sell'){history.replaceState(null,'','#home');sellDlg();return route()}st.route=r||'home';let h;
+if(r=='p')h=pdp(x);else if(r=='explore')h=explore();else if(r=='iso')h=isoPage();else if(r=='wish')h=wishPage();
+else if(['dec','par','new','res'].includes(r)){st.tab={dec:0,par:1,new:2,res:3}[r];h=`<h2 style="margin-top:28px">Choose a perfume</h2>${P.length?`<div class="grid">${P.map(pcard).join('')}</div>`:'<p class="mut">No perfumes in the catalogue yet.</p>'}`}
+else if(r=='comm')h=soon('Community');else h=home();
+$('#app').innerHTML=h;scrollTo(0,0);
+const act=['dec','par','new','res'].includes(r)||r=='p'?'explore':(r||'home');
+$('#nav').innerHTML=NAV.map(([k,l])=>`<a class="${act==k?'on':''}" onclick="go('${k}')">${l}</a>`).join('');
+$('#bot').innerHTML=[['home','Home'],['explore','Explore'],['sell','Sell'],['iso','ISO'],['wish','Saved']].map(([k,l])=>`<a class="${act==k?'on':''}" onclick="go('${k}')">${l}</a>`).join('');saveW()}
+async function api(p,b){const o={headers:{'Content-Type':'application/json'}};let t=null;try{t=localStorage.getItem('tk')}catch(e){}if(t)o.headers.Authorization='Bearer '+t;if(b){o.method='POST';o.body=JSON.stringify(b)}const r=await fetch(p,o),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Request failed');return j}
+async function load(){const d=await api('/api/data');P=d.P;SL=d.SL;D0=d.D0;PA=d.PA;RS=d.RS;ISO=d.ISO}
+function setU(u,t){st.user=u;try{t?localStorage.setItem('tk',t):localStorage.removeItem('tk')}catch(e){}$('#login').textContent=u?'Log out':'Log in'}
+function logout(){setU(null);toast('Logged out');route()}
+async function boot(){try{const m=await api('/api/me');st.user=m.user;$('#login').textContent='Log out'}catch(e){}try{await load()}catch(e){toast('Could not load data')}route()}
+async function doAuth(mode){const f=$('#af');$('#ae').textContent='';try{const r=await api('/api/'+mode,{email:f.email.value,password:f.password.value,name:f.name.value});if(r.needsOtp){$('#oa').style.display='grid';$('#ae').textContent='We emailed you a 6-digit code. It lasts 10 minutes.';return}await fin(r)}catch(e){$('#ae').textContent=e.message}}
+async function fin(r){setU(r.user,r.token);$('#ad').close();await load();toast('Welcome, '+r.user.name);route()}
+async function doVerify(){const f=$('#af');$('#ae').textContent='';try{await fin(await api('/api/verify',{email:f.email.value,code:f.code.value}))}catch(e){$('#ae').textContent=e.message}}
+async function doResend(){const f=$('#af');try{await api('/api/resend',{email:f.email.value});$('#ae').textContent='If the account exists, a new code was sent. Wait 60 seconds between requests.'}catch(e){$('#ae').textContent=e.message}}
+function adminBtn(){return st.user&&st.user.role=='admin'?'<button class="btn sm g" onclick="addPerfume()">Add perfume</button>':''}
+async function addPerfume(){const name=prompt('Perfume name'),brand=name&&prompt('Brand');if(!name||!brand)return;const c=prompt('Concentration (EDP, EDT, Parfum, Extrait)')||'',notes=prompt('Notes, comma separated')||'',sz=prompt('Bottle sizes in ml, comma separated')||'';try{await api('/api/perfumes',{name,brand,concentration:c,notes,sizes:sz.split(',').map(Number).filter(Boolean)});await load();toast('Perfume added');route()}catch(e){toast(e.message)}}
+function sellDlg(){listDlg('')}
+function listDlg(id){if(!need())return;const f=$('#lf');f.pid.innerHTML=P.map(p=>`<option value="${p.id}">${ea(p.b+' '+p.n)}</option>`).join('')+'<option value="new">+ Perfume not listed, add it</option>';f.pid.value=id||(P[0]?P[0].id:'new');$('#nw').style.display=f.pid.value=='new'?'grid':'none';$('#le').textContent='';$('#ld').showModal()}
+async function doList(){const f=$('#lf'),k=f.kind.value;let d={};if(k=='decant')d.q=f.sizes.value.split(',').map(x=>x.split(':').map(n=>+n.trim())).filter(x=>x.length==2);else{d={cap:+f.cap.value,rem:+f.rem.value,cond:f.cond.value,batch:f.batch.value,loc:f.loc.value,box:f.box.checked,orig:null}}try{await api('/api/listings',{kind:k,perfume_id:f.pid.value=='new'?0:+f.pid.value,new_name:f.nname.value,new_brand:f.nbrand.value,price:+f.price.value,details:d});$('#ld').close();await load();toast('Listing published');route()}catch(e){$('#le').textContent=e.message}}
+addEventListener('hashchange',route);boot();
+</script></body></html>

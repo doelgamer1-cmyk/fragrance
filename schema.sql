@@ -5,23 +5,10 @@ create table if not exists users (
   pass_hash text not null,
   role text not null default 'buyer' check (role in ('buyer','seller','admin')),
   verified boolean not null default false,
-  location text,
   email_verified boolean not null default false,
-  otp_hash text,
-  otp_expires timestamptz,
-  otp_tries int not null default 0,
-  otp_sent_at timestamptz,
+  location text,
   created_at timestamptz not null default now()
 );
-
--- For databases created before OTP existed: existing users are treated as
--- already verified (column added with default true), new users start unverified.
-alter table users add column if not exists email_verified boolean not null default true;
-alter table users alter column email_verified set default false;
-alter table users add column if not exists otp_hash text;
-alter table users add column if not exists otp_expires timestamptz;
-alter table users add column if not exists otp_tries int not null default 0;
-alter table users add column if not exists otp_sent_at timestamptz;
 
 create table if not exists perfumes (
   id serial primary key,
@@ -38,7 +25,7 @@ create index if not exists perfumes_name_idx on perfumes (lower(name));
 
 create table if not exists listings (
   id serial primary key,
-  kind text not null check (kind in ('decant','partial','resale')),
+  kind text not null check (kind in ('decant','partial','resale','other')),
   perfume_id int not null references perfumes(id) on delete cascade,
   seller_id int not null references users(id) on delete cascade,
   price int not null check (price > 0),
@@ -71,3 +58,38 @@ create table if not exists iso_offers (
   created_at timestamptz not null default now()
 );
 create index if not exists iso_offers_iso_idx on iso_offers (iso_id);
+
+create table if not exists email_otps (
+  email text primary key,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  attempts int not null default 0,
+  last_sent timestamptz not null default now()
+);
+
+create table if not exists listing_images (
+  id serial primary key,
+  listing_id int not null references listings(id) on delete cascade,
+  mime text not null,
+  data bytea not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists listing_images_listing_idx on listing_images (listing_id);
+
+create table if not exists reviews (
+  id serial primary key,
+  seller_id int not null references users(id) on delete cascade,
+  reviewer_id int not null references users(id) on delete cascade,
+  rating int not null check (rating between 1 and 5),
+  comment text,
+  created_at timestamptz not null default now(),
+  unique (seller_id, reviewer_id)
+);
+
+create table if not exists escrow_requests (
+  id serial primary key,
+  user_id int not null references users(id) on delete cascade,
+  listing_id int references listings(id) on delete set null,
+  note text,
+  created_at timestamptz not null default now()
+);

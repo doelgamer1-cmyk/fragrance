@@ -3,13 +3,30 @@ const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const path = require('path');
+const crypto = require('crypto');
 
 const SECRET = process.env.JWT_SECRET;
 if (!SECRET || !process.env.DATABASE_URL) throw new Error('Set DATABASE_URL and JWT_SECRET');
 
 const app = express();
 app.use(express.json({ limit: '100kb' }));
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+// SSL: strip sslmode from the URL (avoids the pg-connection-string warning) and verify the certificate explicitly.
+let connectionString = process.env.DATABASE_URL;
+try { const u = new URL(connectionString); u.searchParams.delete('sslmode'); connectionString = u.toString(); } catch {}
+const pool = new Pool({ connectionString, ssl: process.env.PGSSL_DISABLE === '1' ? false : { rejectUnauthorized: true } });
+
+// Idempotent migration so OTP columns exist without running schema.sql by hand.
+// Existing users are grandfathered as verified; new users start unverified.
+(async () => {
+  try {
+    await pool.query(`alter table users add column if not exists email_verified boolean not null default true`);
+    await pool.query(`alter table users alter column email_verified set default false`);
+    await pool.query(`alter table users add column if not exists otp_hash text`);
+    await pool.query(`alter table users add column if not exists otp_expires timestamptz`);
+    await pool.query(`alter table users add column if not exists otp_tries int not null default 0`);
+    await pool.query(`alter table users add column if not exists otp_sent_at timestamptz`);
+  } catch (e) { console.error('Migration failed:', e.message); }
+})();
 const q = (t, p) => pool.query(t, p);
 const wrap = f => (req, res) => f(req, res).catch(e => { console.error(e); res.status(500).json({ error: 'Server error' }); });
 const bad = (res, m, c = 400) => res.status(c).json({ error: m });
@@ -25,22 +42,76 @@ function auth(req, res, next) {
 const adminOnly = (req, res, next) => (req.u.role === 'admin' ? next() : bad(res, 'Admins only', 403));
 
 // ---------- Auth ----------
+// ---------- OTP (Brevo) ----------
+class HttpErr extends Error { constructor(m, c) { super(m); this.status = c; } }
+const otpHash = (email, code) => crypto.createHmac('sha256', SECRET).update(email + ':' + code).digest('hex');
+
+async function sendOtp(email, name) {
+  const u = (await q('select otp_sent_at from users where email=$1', [email])).rows[0];
+  if (u && u.otp_sent_at && Date.now() - new Date(u.otp_sent_at).getTime() < 60000) throw new HttpErr('Wait 60 seconds before asking for another code.', 429);
+  if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) throw new HttpErr('Email is not configured on the server.', 500);
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      sender: { name: process.env.MAIL_FROM_NAME || 'Sillage', email: process.env.MAIL_FROM },
+      to: [{ email, name: name || email }],
+      subject: 'Your Sillage verification code',
+      htmlContent: `<div style="font-family:Arial,sans-serif"><p>Your Sillage verification code is</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>It expires in 10 minutes. If you did not request it, ignore this email.</p></div>`
+    })
+  });
+  if (!r.ok) { console.error('Brevo error', r.status, await r.text().catch(() => '')); throw new HttpErr('Could not send the code. Try again shortly.', 502); }
+  await q(`update users set otp_hash=$1, otp_expires=now()+interval '10 minutes', otp_tries=0, otp_sent_at=now() where email=$2`, [otpHash(email, code), email]);
+}
+const otpErr = (res, e) => (e instanceof HttpErr ? bad(res, e.message, e.status) : Promise.reject(e));
+
+// ---------- Auth ----------
 app.post('/api/register', wrap(async (req, res) => {
   const email = str(req.body.email, 120).toLowerCase(), name = str(req.body.name, 40), pw = String(req.body.password || '');
   if (!/^\S+@\S+\.\S+$/.test(email)) return bad(res, 'Enter a valid email.');
   if (name.length < 2) return bad(res, 'Enter your name.');
   if (pw.length < 8) return bad(res, 'Password must be at least 8 characters.');
   const role = process.env.ADMIN_EMAIL && email === process.env.ADMIN_EMAIL.toLowerCase() ? 'admin' : 'buyer';
-  try {
-    const r = await q('insert into users(email,name,pass_hash,role) values($1,$2,$3,$4) returning id,name,role', [email, name, await bcrypt.hash(pw, 10), role]);
-    res.json({ token: tok(r.rows[0]), user: pub(r.rows[0]) });
-  } catch (e) { if (e.code === '23505') return bad(res, 'That email is already registered.'); throw e; }
+  const hash = await bcrypt.hash(pw, 10);
+  const ex = (await q('select id,email_verified from users where email=$1', [email])).rows[0];
+  if (ex && ex.email_verified) return bad(res, 'That email is already registered.');
+  if (ex) await q('update users set name=$1, pass_hash=$2, role=$3 where id=$4', [name, hash, role, ex.id]);
+  else await q('insert into users(email,name,pass_hash,role,email_verified) values($1,$2,$3,$4,false)', [email, name, hash, role]);
+  try { await sendOtp(email, name); } catch (e) { return otpErr(res, e); }
+  res.json({ needsOtp: true });
+}));
+
+app.post('/api/verify', wrap(async (req, res) => {
+  const email = str(req.body.email, 120).toLowerCase(), code = str(req.body.code, 6);
+  if (!/^\d{6}$/.test(code)) return bad(res, 'Enter the 6-digit code.');
+  const u = (await q('select * from users where email=$1', [email])).rows[0];
+  if (!u || !u.otp_hash || !u.otp_expires || new Date(u.otp_expires) < new Date()) return bad(res, 'Code expired. Request a new one.');
+  if (u.otp_tries >= 5) return bad(res, 'Too many wrong attempts. Request a new code.', 429);
+  const a = Buffer.from(otpHash(email, code)), b = Buffer.from(u.otp_hash);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    await q('update users set otp_tries=otp_tries+1 where id=$1', [u.id]);
+    return bad(res, 'Wrong code. Try again.');
+  }
+  await q('update users set email_verified=true, otp_hash=null, otp_expires=null, otp_tries=0 where id=$1', [u.id]);
+  res.json({ token: tok(u), user: pub(u) });
+}));
+
+app.post('/api/resend', wrap(async (req, res) => {
+  const email = str(req.body.email, 120).toLowerCase();
+  const u = (await q('select name,email_verified from users where email=$1', [email])).rows[0];
+  if (u && !u.email_verified) { try { await sendOtp(email, u.name); } catch (e) { return otpErr(res, e); } }
+  res.json({ ok: true });
 }));
 
 app.post('/api/login', wrap(async (req, res) => {
-  const r = await q('select * from users where email=$1', [str(req.body.email, 120).toLowerCase()]);
-  const u = r.rows[0];
+  const email = str(req.body.email, 120).toLowerCase();
+  const u = (await q('select * from users where email=$1', [email])).rows[0];
   if (!u || !(await bcrypt.compare(String(req.body.password || ''), u.pass_hash))) return bad(res, 'Wrong email or password.', 401);
+  if (!u.email_verified) {
+    try { await sendOtp(email, u.name); } catch (e) { if (!(e instanceof HttpErr) || e.status !== 429) return otpErr(res, e); }
+    return res.json({ needsOtp: true });
+  }
   res.json({ token: tok(u), user: pub(u) });
 }));
 

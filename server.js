@@ -3,30 +3,15 @@ const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const path = require('path');
-const crypto = require('crypto');
 
 const SECRET = process.env.JWT_SECRET;
 if (!SECRET || !process.env.DATABASE_URL) throw new Error('Set DATABASE_URL and JWT_SECRET');
 
 const app = express();
+app.set('trust proxy', 1);
+app.use('/api/listings', express.json({ limit: '6mb' }));
 app.use(express.json({ limit: '100kb' }));
-// SSL: strip sslmode from the URL (avoids the pg-connection-string warning) and verify the certificate explicitly.
-let connectionString = process.env.DATABASE_URL;
-try { const u = new URL(connectionString); u.searchParams.delete('sslmode'); connectionString = u.toString(); } catch {}
-const pool = new Pool({ connectionString, ssl: process.env.PGSSL_DISABLE === '1' ? false : { rejectUnauthorized: true } });
-
-// Idempotent migration so OTP columns exist without running schema.sql by hand.
-// Existing users are grandfathered as verified; new users start unverified.
-(async () => {
-  try {
-    await pool.query(`alter table users add column if not exists email_verified boolean not null default true`);
-    await pool.query(`alter table users alter column email_verified set default false`);
-    await pool.query(`alter table users add column if not exists otp_hash text`);
-    await pool.query(`alter table users add column if not exists otp_expires timestamptz`);
-    await pool.query(`alter table users add column if not exists otp_tries int not null default 0`);
-    await pool.query(`alter table users add column if not exists otp_sent_at timestamptz`);
-  } catch (e) { console.error('Migration failed:', e.message); }
-})();
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
 const q = (t, p) => pool.query(t, p);
 const wrap = f => (req, res) => f(req, res).catch(e => { console.error(e); res.status(500).json({ error: 'Server error' }); });
 const bad = (res, m, c = 400) => res.status(c).json({ error: m });
@@ -41,78 +26,70 @@ function auth(req, res, next) {
 }
 const adminOnly = (req, res, next) => (req.u.role === 'admin' ? next() : bad(res, 'Admins only', 403));
 
-// ---------- Auth ----------
-// ---------- OTP (Brevo) ----------
-class HttpErr extends Error { constructor(m, c) { super(m); this.status = c; } }
-const otpHash = (email, code) => crypto.createHmac('sha256', SECRET).update(email + ':' + code).digest('hex');
-
-async function sendOtp(email, name) {
-  const u = (await q('select otp_sent_at from users where email=$1', [email])).rows[0];
-  if (u && u.otp_sent_at && Date.now() - new Date(u.otp_sent_at).getTime() < 60000) throw new HttpErr('Wait 60 seconds before asking for another code.', 429);
-  if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) throw new HttpErr('Email is not configured on the server.', 500);
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  const r = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({
-      sender: { name: process.env.MAIL_FROM_NAME || 'Sillage', email: process.env.MAIL_FROM },
-      to: [{ email, name: name || email }],
-      subject: 'Your Sillage verification code',
-      htmlContent: `<div style="font-family:Arial,sans-serif"><p>Your Sillage verification code is</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>It expires in 10 minutes. If you did not request it, ignore this email.</p></div>`
-    })
-  });
-  if (!r.ok) { console.error('Brevo error', r.status, await r.text().catch(() => '')); throw new HttpErr('Could not send the code. Try again shortly.', 502); }
-  await q(`update users set otp_hash=$1, otp_expires=now()+interval '10 minutes', otp_tries=0, otp_sent_at=now() where email=$2`, [otpHash(email, code), email]);
+// ---------- Auth (email OTP verification) ----------
+const crypto = require('crypto');
+const hashOtp = (e, c) => crypto.createHash('sha256').update(e + ':' + c + ':' + SECRET).digest('hex');
+const hits = new Map();
+const limit = (k, n, ms) => { const now = Date.now(), a = (hits.get(k) || []).filter(t => now - t < ms); if (a.length >= n) return false; a.push(now); hits.set(k, a); return true; };
+async function sendMail({ to, subject, text, replyTo }) {
+  const key = process.env.BREVO_API_KEY, from = process.env.MAIL_FROM;
+  if (!key || !from) { console.error('BREVO_API_KEY or MAIL_FROM missing'); return 'nomail'; }
+  const body = { sender: { name: 'Sillage', email: from }, to: [{ email: to }], subject, textContent: text };
+  if (replyTo) body.replyTo = { email: replyTo };
+  const resp = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': key, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!resp.ok) { console.error('Brevo error', resp.status, await resp.text()); return 'fail'; }
+  return 'sent';
 }
-const otpErr = (res, e) => (e instanceof HttpErr ? bad(res, e.message, e.status) : Promise.reject(e));
+async function sendOtp(email) {
+  const r = await q('select last_sent from email_otps where email=$1', [email]);
+  if (r.rowCount && Date.now() - new Date(r.rows[0].last_sent) < 60000) return 'wait';
+  const key = process.env.BREVO_API_KEY, from = process.env.MAIL_FROM;
+  if (!key || !from) { console.error('BREVO_API_KEY or MAIL_FROM missing'); return 'nomail'; }
+  const code = String(crypto.randomInt(100000, 1000000));
+  await q(`insert into email_otps(email,code_hash,expires_at,attempts,last_sent) values($1,$2,now()+interval '10 minutes',0,now())
+           on conflict(email) do update set code_hash=$2,expires_at=now()+interval '10 minutes',attempts=0,last_sent=now()`, [email, hashOtp(email, code)]);
+  return sendMail({ to: email, subject: 'Your Sillage verification code', text: `Your Sillage code is ${code}. It expires in 10 minutes. If you did not request it, ignore this email.` });
+}
+const otpReply = (res, s, email) => (s === 'sent' || s === 'wait') ? res.json({ needsOtp: true, email }) : bad(res, s === 'nomail' ? 'Email sending is not set up on the server yet (BREVO_API_KEY and MAIL_FROM).' : 'Brevo could not send the code. Check the sender email is verified in Brevo.', 502);
 
-// ---------- Auth ----------
 app.post('/api/register', wrap(async (req, res) => {
   const email = str(req.body.email, 120).toLowerCase(), name = str(req.body.name, 40), pw = String(req.body.password || '');
   if (!/^\S+@\S+\.\S+$/.test(email)) return bad(res, 'Enter a valid email.');
   if (name.length < 2) return bad(res, 'Enter your name.');
   if (pw.length < 8) return bad(res, 'Password must be at least 8 characters.');
   const role = process.env.ADMIN_EMAIL && email === process.env.ADMIN_EMAIL.toLowerCase() ? 'admin' : 'buyer';
-  const hash = await bcrypt.hash(pw, 10);
-  const ex = (await q('select id,email_verified from users where email=$1', [email])).rows[0];
-  if (ex && ex.email_verified) return bad(res, 'That email is already registered.');
-  if (ex) await q('update users set name=$1, pass_hash=$2, role=$3 where id=$4', [name, hash, role, ex.id]);
-  else await q('insert into users(email,name,pass_hash,role,email_verified) values($1,$2,$3,$4,false)', [email, name, hash, role]);
-  try { await sendOtp(email, name); } catch (e) { return otpErr(res, e); }
-  res.json({ needsOtp: true });
-}));
-
-app.post('/api/verify', wrap(async (req, res) => {
-  const email = str(req.body.email, 120).toLowerCase(), code = str(req.body.code, 6);
-  if (!/^\d{6}$/.test(code)) return bad(res, 'Enter the 6-digit code.');
-  const u = (await q('select * from users where email=$1', [email])).rows[0];
-  if (!u || !u.otp_hash || !u.otp_expires || new Date(u.otp_expires) < new Date()) return bad(res, 'Code expired. Request a new one.');
-  if (u.otp_tries >= 5) return bad(res, 'Too many wrong attempts. Request a new code.', 429);
-  const a = Buffer.from(otpHash(email, code)), b = Buffer.from(u.otp_hash);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    await q('update users set otp_tries=otp_tries+1 where id=$1', [u.id]);
-    return bad(res, 'Wrong code. Try again.');
-  }
-  await q('update users set email_verified=true, otp_hash=null, otp_expires=null, otp_tries=0 where id=$1', [u.id]);
-  res.json({ token: tok(u), user: pub(u) });
-}));
-
-app.post('/api/resend', wrap(async (req, res) => {
-  const email = str(req.body.email, 120).toLowerCase();
-  const u = (await q('select name,email_verified from users where email=$1', [email])).rows[0];
-  if (u && !u.email_verified) { try { await sendOtp(email, u.name); } catch (e) { return otpErr(res, e); } }
-  res.json({ ok: true });
+  const r = await q(`insert into users(email,name,pass_hash,role) values($1,$2,$3,$4)
+    on conflict(email) do update set name=$2,pass_hash=$3 where users.email_verified=false returning id`, [email, name, await bcrypt.hash(pw, 10), role]);
+  if (!r.rowCount) return bad(res, 'That email is already registered. Log in instead.');
+  otpReply(res, await sendOtp(email), email);
 }));
 
 app.post('/api/login', wrap(async (req, res) => {
   const email = str(req.body.email, 120).toLowerCase();
   const u = (await q('select * from users where email=$1', [email])).rows[0];
   if (!u || !(await bcrypt.compare(String(req.body.password || ''), u.pass_hash))) return bad(res, 'Wrong email or password.', 401);
-  if (!u.email_verified) {
-    try { await sendOtp(email, u.name); } catch (e) { if (!(e instanceof HttpErr) || e.status !== 429) return otpErr(res, e); }
-    return res.json({ needsOtp: true });
-  }
+  if (!u.email_verified) return otpReply(res, await sendOtp(email), email);
   res.json({ token: tok(u), user: pub(u) });
+}));
+
+app.post('/api/verify', wrap(async (req, res) => {
+  const email = str(req.body.email, 120).toLowerCase(), code = str(req.body.code, 6);
+  const o = (await q('select * from email_otps where email=$1', [email])).rows[0];
+  if (!o || new Date(o.expires_at) < new Date()) return bad(res, 'Code expired. Request a new one.');
+  if (o.attempts >= 5) return bad(res, 'Too many attempts. Request a new code.');
+  await q('update email_otps set attempts=attempts+1 where email=$1', [email]);
+  if (o.code_hash !== hashOtp(email, code)) return bad(res, 'Wrong code.');
+  const u = (await q('update users set email_verified=true where email=$1 returning id,name,role', [email])).rows[0];
+  await q('delete from email_otps where email=$1', [email]);
+  if (!u) return bad(res, 'Account not found.');
+  res.json({ token: tok(u), user: pub(u) });
+}));
+
+app.post('/api/resend', wrap(async (req, res) => {
+  const email = str(req.body.email, 120).toLowerCase();
+  const u = (await q('select email_verified from users where email=$1', [email])).rows[0];
+  if (u && !u.email_verified) await sendOtp(email);
+  res.json({ ok: true });
 }));
 
 app.get('/api/me', auth, wrap(async (req, res) => {
@@ -129,14 +106,17 @@ app.get('/api/data', wrap(async (req, res) => {
     q(`select i.*, u.name uname, coalesce((select json_agg(o.text order by o.id) from iso_offers o where o.iso_id=i.id),'[]'::json) offers
        from isos i join users u on u.id=i.user_id order by i.created_at desc limit 200`)
   ]);
+  const [rv, im] = await Promise.all([q('select seller_id, round(avg(rating)::numeric,1)::float avg, count(*)::int n from reviews group by seller_id'), q('select id, listing_id from listing_images order by id')]);
+  const rate = {}; rv.rows.forEach(x => (rate[x.seller_id] = x));
+  const ph = {}; im.rows.forEach(x => (ph[x.listing_id] = (ph[x.listing_id] || []).concat('/api/images/' + x.id)));
   const SL = {};
-  u.rows.forEach(x => (SL[x.id] = { n: x.name, v: x.verified, r: null, tx: 0, loc: x.location || '', ship: 'Ask seller' }));
+  u.rows.forEach(x => (SL[x.id] = { n: x.name, v: x.verified, r: rate[x.id] ? rate[x.id].avg : null, rc: rate[x.id] ? rate[x.id].n : 0, tx: 0, loc: x.location || '', ship: 'Ask seller' }));
   const D0 = [], PA = [], RS = [];
   l.rows.forEach(r => {
-    const d = r.details, t = +new Date(r.created_at), b = { id: r.id, pid: r.perfume_id, s: r.seller_id, t };
+    const d = r.details, t = +new Date(r.created_at), b = { id: r.id, pid: r.perfume_id, s: r.seller_id, t, ph: ph[r.id] || [] };
     if (r.kind === 'decant') D0.push({ ...b, q: d.q, u: 0 });
     else if (r.kind === 'partial') PA.push({ ...b, cap: d.cap, rem: d.rem, price: r.price, cond: d.cond, box: d.box, batch: d.batch || 'Not provided', loc: d.loc, sold: r.sold });
-    else RS.push({ ...b, cap: d.cap, price: r.price, cond: d.cond, orig: d.orig, loc: d.loc });
+    else RS.push({ ...b, kind: r.kind, note: d.note, cap: d.cap, price: r.price, cond: d.cond, orig: d.orig, loc: d.loc });
   });
   const now = Date.now();
   res.json({
@@ -166,26 +146,67 @@ app.post('/api/users/:id/verify', auth, adminOnly, wrap(async (req, res) => {
 }));
 
 // ---------- Listings ----------
+const IMG = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
+function parseImg(p) {
+  const m = IMG.exec(String((p && p.data) || ''));
+  if (!m) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.length || buf.length > 1048576) return null;
+  const ok = (m[1] === 'image/jpeg' && buf[0] === 0xff && buf[1] === 0xd8) ||
+    (m[1] === 'image/png' && buf[0] === 0x89 && buf[1] === 0x50) ||
+    (m[1] === 'image/webp' && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP');
+  return ok ? { mime: m[1], buf } : null;
+}
+
 app.post('/api/listings', auth, wrap(async (req, res) => {
-  const b = req.body, kind = b.kind, pid = int(b.perfume_id, 1);
-  if (!['decant', 'partial', 'resale'].includes(kind)) return bad(res, 'Choose a listing type.');
-  if (!pid || !(await q('select 1 from perfumes where id=$1', [pid])).rowCount) return bad(res, 'Perfume not found.');
-  const d = b.details || {}; let price, details;
+  const b = req.body, kind = b.kind, d = b.details || {};
+  let pid = int(b.perfume_id, 1);
+  if (!['decant', 'partial', 'resale', 'other'].includes(kind)) return bad(res, 'Choose a category.');
+  const imgs = (Array.isArray(d.photos) ? d.photos : []).map(parseImg);
+  if (imgs.length < 1) return bad(res, 'Add at least one photo.');
+  if (imgs.length > 3) return bad(res, 'You can upload a maximum of 3 photos.');
+  if (imgs.some(x => !x)) return bad(res, 'Each photo must be a JPEG, PNG or WebP image of 1 MB or less.');
+  if (pid) { if (!(await q('select 1 from perfumes where id=$1', [pid])).rowCount) return bad(res, 'Perfume not found.'); }
+  else {
+    const nn = str(b.new_name, 80), nb = str(b.new_brand, 60);
+    if (!nn || !nb) return bad(res, 'Choose a perfume or enter its name and brand.');
+    const ex = await q('select id from perfumes where lower(name)=lower($1) and lower(brand)=lower($2)', [nn, nb]);
+    pid = ex.rows[0] ? ex.rows[0].id : (await q('insert into perfumes(name,brand) values($1,$2) returning id', [nn, nb])).rows[0].id;
+  }
+  let price, details;
   if (kind === 'decant') {
     const qs = (Array.isArray(d.q) ? d.q : []).slice(0, 12).map(x => [int(x[0], 1, 500), int(x[1], 1)]).filter(x => x[0] && x[1]);
     if (!qs.length) return bad(res, 'Add at least one size, e.g. 5:450.');
     details = { q: qs }; price = Math.min(...qs.map(x => x[1]));
   } else {
-    price = int(b.price, 1); const cap = int(d.cap, 1, 1000);
-    if (!price || !cap) return bad(res, 'Price and bottle capacity are required.');
-    if (kind === 'partial') {
-      const rem = int(d.rem, 1, cap);
-      if (!rem) return bad(res, 'Remaining ml must be between 1 and the capacity.');
-      details = { cap, rem, cond: str(d.cond, 40), box: !!d.box, batch: str(d.batch, 40), loc: str(d.loc, 60) };
-    } else details = { cap, cond: str(d.cond, 40), orig: int(d.orig, 1) || null, loc: str(d.loc, 60) };
+    price = int(b.price, 1);
+    if (!price) return bad(res, 'Enter the asking price.');
+    if (kind === 'other') {
+      const note = str(d.note, 120);
+      if (note.length < 3) return bad(res, 'Describe what you are selling.');
+      details = { note, cond: str(d.cond, 40) };
+    } else {
+      const cap = int(d.cap, 1, 1000);
+      if (!cap) return bad(res, 'Enter the bottle capacity in ml.');
+      if (kind === 'partial') {
+        const rem = int(d.rem, 1, cap);
+        if (!rem) return bad(res, 'Remaining ml must be between 1 and the capacity.');
+        details = { cap, rem, cond: str(d.cond, 40), box: !!d.box, batch: str(d.batch, 40) };
+      } else details = { cap, cond: str(d.cond, 40), orig: int(d.orig, 1) || null };
+    }
   }
-  const r = await q('insert into listings(kind,perfume_id,seller_id,price,details) values($1,$2,$3,$4,$5) returning id', [kind, pid, req.u.id, price, details]);
-  res.json({ id: r.rows[0].id });
+  details.loc = str(d.loc, 60);
+  details.escrow = !!d.escrow_requested;
+  const c = await pool.connect();
+  let lid;
+  try {
+    await c.query('begin');
+    lid = (await c.query('insert into listings(kind,perfume_id,seller_id,price,details) values($1,$2,$3,$4,$5) returning id', [kind, pid, req.u.id, price, details])).rows[0].id;
+    for (const im of imgs) await c.query('insert into listing_images(listing_id,mime,data) values($1,$2,$3)', [lid, im.mime, im.buf]);
+    await c.query('commit');
+  } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+  if (details.escrow) notifyEscrow(req.u, lid, 'Escrow requested while creating the listing').catch(console.error);
+  res.json({ id: lid, perfume_id: pid });
 }));
 
 app.post('/api/listings/:id/sold', auth, wrap(async (req, res) => {
@@ -221,6 +242,56 @@ app.post('/api/iso/:id/status', auth, wrap(async (req, res) => {
   r.rowCount ? res.json({ ok: true }) : bad(res, 'Not allowed.', 403);
 }));
 
+// ---------- Reviews, escrow, reports, images ----------
+app.post('/api/reviews', auth, wrap(async (req, res) => {
+  const sid = int(req.body.seller_id, 1), rating = int(req.body.rating, 1, 5);
+  if (!sid || !rating) return bad(res, 'Choose a rating from 1 to 5.');
+  if (sid === req.u.id) return bad(res, 'You cannot review yourself.');
+  if (!(await q('select 1 from users where id=$1', [sid])).rowCount) return bad(res, 'Seller not found.');
+  await q(`insert into reviews(seller_id,reviewer_id,rating,comment) values($1,$2,$3,$4)
+    on conflict(seller_id,reviewer_id) do update set rating=$3,comment=$4,created_at=now()`, [sid, req.u.id, rating, str(req.body.comment, 300)]);
+  res.json({ ok: true });
+}));
+
+async function notifyEscrow(u, listingId, note) {
+  const me = (await q('select email,name from users where id=$1', [u.id])).rows[0];
+  let info = 'No listing selected';
+  if (listingId) {
+    const r = (await q('select l.id,l.kind,l.price,p.brand,p.name,s.name sname from listings l join perfumes p on p.id=l.perfume_id join users s on s.id=l.seller_id where l.id=$1', [listingId])).rows[0];
+    if (r) info = `Listing #${r.id}: ${r.brand} ${r.name} (${r.kind}), INR ${r.price}, seller ${r.sname}`;
+    else listingId = null;
+  }
+  await q('insert into escrow_requests(user_id,listing_id,note) values($1,$2,$3)', [u.id, listingId || null, note]);
+  const team = process.env.REPORT_EMAIL || 'lakshyayadav80e@gmail.com';
+  await sendMail({ to: team, replyTo: me.email, subject: 'Escrow request on Sillage', text: `${me.name} <${me.email}> asked for escrow.\n${info}\nNote: ${note || '-'}` });
+  const mine = await sendMail({ to: me.email, subject: 'We received your escrow request', text: `Hi ${me.name},\n\nWe received your escrow request. The escrow service team (FRAGRANCEISLOVE) will email you the next steps soon.\n${info}\n\nPlease do not send payment outside escrow until you hear from them.` });
+  return mine === 'sent';
+}
+
+app.post('/api/escrow', auth, wrap(async (req, res) => {
+  if (!limit('esc' + req.u.id, 5, 3600000)) return bad(res, 'Too many escrow requests. Try again in an hour.', 429);
+  const emailed = await notifyEscrow(req.u, int(req.body.listing_id, 1), str(req.body.note, 500));
+  res.json({ ok: true, emailed });
+}));
+
+app.post('/api/report', wrap(async (req, res) => {
+  if (req.body.website) return res.json({ ok: true });
+  if (!limit('rep' + req.ip, 5, 3600000)) return bad(res, 'Too many reports. Try again later.', 429);
+  const msg = str(req.body.message, 1500), contact = str(req.body.contact, 120), page = str(req.body.page, 200);
+  if (msg.length < 10) return bad(res, 'Please describe the problem (at least 10 characters).');
+  const s = await sendMail({ to: process.env.REPORT_EMAIL || 'lakshyayadav80e@gmail.com', replyTo: /^\S+@\S+\.\S+$/.test(contact) ? contact : undefined,
+    subject: 'Sillage problem report', text: `Page: ${page || '-'}\nContact: ${contact || '-'}\n\n${msg}` });
+  s === 'sent' ? res.json({ ok: true }) : bad(res, 'Could not send the report right now. Please email lakshyayadav80e@gmail.com directly.', 502);
+}));
+
+app.get('/api/images/:id', wrap(async (req, res) => {
+  const r = (await q('select mime,data from listing_images where id=$1', [int(req.params.id, 1)])).rows[0];
+  if (!r) return bad(res, 'Not found', 404);
+  res.set({ 'Content-Type': r.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+  res.send(r.data);
+}));
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api', (req, res) => bad(res, 'Not found', 404));
+app.use((err, req, res, next) => bad(res, err.type === 'entity.too.large' ? 'Photos are too large. Use smaller images.' : 'Bad request', err.status || 400));
 app.listen(process.env.PORT || 3000, () => console.log('Sillage running'));
